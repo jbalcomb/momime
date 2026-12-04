@@ -17,6 +17,11 @@ public final class MomClientKickOff
 	{
 		try
 		{
+			// Scale the UI to suit the screen; this may mean running the client again in a new JVM, in which case we're done when it is
+			final Integer exitCode = MomClientUiScale.restartAtChosenScaleIfNeeded (MomClientKickOff.class, args);
+			if (exitCode != null)
+				System.exit (exitCode);
+
 			// Allow reading config from the 'client' folder after the app is assembled, but the root folder when in Eclipse
 			final String configDir = (args.length == 0) ? "" : (args [0] + "/");
 			System.setProperty ("configDir", configDir);

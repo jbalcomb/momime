@@ -1,0 +1,310 @@
+diff --git a/Assembly/src/main/deploy/client.bat b/Assembly/src/main/deploy/client.bat
+index 5fa949be..00319b4b 100644
+--- a/Assembly/src/main/deploy/client.bat
++++ b/Assembly/src/main/deploy/client.bat
+@@ -5,4 +5,7 @@ if exist jre\bin\java.exe set javapath=jre\bin\
+ 
+ for /F %%a in (lib\classpaths\client-classpath-windows.txt) do set libcp=%%a
+ %javapath%java -version
+-%javapath%java -Xmx2048m -classpath lib\momime-client-${project.version}.jar;%libcp%;client\mods\* momime.client.MomClientKickOff client
+\ No newline at end of file
++rem The client picks a UI scale to suit the screen; set MOMIME_UI_SCALE to choose one yourself, e.g. 1, 1.5 or 2
++set uiscale=
++if not "%MOMIME_UI_SCALE%"=="" set uiscale=-Dsun.java2d.uiScale=%MOMIME_UI_SCALE%
++%javapath%java -Xmx2048m %uiscale% -classpath lib\momime-client-${project.version}.jar;%libcp%;client\mods\* momime.client.MomClientKickOff client
+\ No newline at end of file
+diff --git a/Assembly/src/main/deploy/client.sh b/Assembly/src/main/deploy/client.sh
+index 94f499b7..1126d89c 100644
+--- a/Assembly/src/main/deploy/client.sh
++++ b/Assembly/src/main/deploy/client.sh
+@@ -1,2 +1,3 @@
+ java -version
+-java -Xmx2048m -classpath lib/momime-client-${project.version}.jar:$(cat lib/classpaths/client-classpath-unix.txt):client/mods/* momime.client.MomClientKickOff client
+\ No newline at end of file
++# The client picks a UI scale to suit the screen; set MOMIME_UI_SCALE to choose one yourself, e.g. 1, 1.5 or 2
++java -Xmx2048m ${MOMIME_UI_SCALE:+-Dsun.java2d.uiScale="$MOMIME_UI_SCALE"} -classpath lib/momime-client-${project.version}.jar:$(cat lib/classpaths/client-classpath-unix.txt):client/mods/* momime.client.MomClientKickOff client
+\ No newline at end of file
+diff --git a/Client/src/main/java/momime/client/MomClientImpl.java b/Client/src/main/java/momime/client/MomClientImpl.java
+index 568187dc..8c5c003d 100644
+--- a/Client/src/main/java/momime/client/MomClientImpl.java
++++ b/Client/src/main/java/momime/client/MomClientImpl.java
+@@ -44,6 +44,7 @@ import momime.client.database.NewGameDatabase;
+ import momime.client.graphics.database.GraphicsDatabaseConstants;
+ import momime.client.language.database.LanguageDatabaseHolder;
+ import momime.client.language.database.MomLanguagesEx;
++import momime.client.ui.ClickLogger;
+ import momime.client.ui.PlayerColourImageGenerator;
+ import momime.client.ui.dialogs.CastCombatSpellFromUI;
+ import momime.client.ui.dialogs.MessageBoxUI;
+@@ -823,7 +824,13 @@ public final class MomClientImpl extends MultiplayerSessionClientImpl implements
+ 		});
+ 		
+ 		// To be correct, should start up the first Swing frame in the Swing thread
+-		log.info ("Starting up UI");
++		log.info ("Starting up UI, UI scale " + System.getProperty (MomClientUiScale.UI_SCALE_PROPERTY, "set by the system") +
++			((System.getProperty (MomClientUiScale.UI_SCALE_CHOSEN_PROPERTY) == null) ? "" : (", chosen as " + System.getProperty (MomClientUiScale.UI_SCALE_CHOSEN_PROPERTY))));
++
++		// For diagnosing reports of clicks not working: set MOMIME_LOG_CLICKS=1 to log what every mouse click lands on
++		if (System.getenv ("MOMIME_LOG_CLICKS") != null)
++			ClickLogger.install ();
++
+ 		SwingUtilities.invokeLater (() ->
+ 		{
+ 			try
+diff --git a/Client/src/main/java/momime/client/MomClientKickOff.java b/Client/src/main/java/momime/client/MomClientKickOff.java
+index 377c08f8..4eddf7e2 100644
+--- a/Client/src/main/java/momime/client/MomClientKickOff.java
++++ b/Client/src/main/java/momime/client/MomClientKickOff.java
+@@ -17,6 +17,11 @@ public final class MomClientKickOff
+ 	{
+ 		try
+ 		{
++			// Scale the UI to suit the screen; this may mean running the client again in a new JVM, in which case we're done when it is
++			final Integer exitCode = MomClientUiScale.restartAtChosenScaleIfNeeded (MomClientKickOff.class, args);
++			if (exitCode != null)
++				System.exit (exitCode);
++
+ 			// Allow reading config from the 'client' folder after the app is assembled, but the root folder when in Eclipse
+ 			final String configDir = (args.length == 0) ? "" : (args [0] + "/");
+ 			System.setProperty ("configDir", configDir);
+diff --git a/Client/src/main/java/momime/client/MomClientUiScale.java b/Client/src/main/java/momime/client/MomClientUiScale.java
+new file mode 100644
+index 00000000..56794cd1
+--- /dev/null
++++ b/Client/src/main/java/momime/client/MomClientUiScale.java
+@@ -0,0 +1,121 @@
++package momime.client;
++
++import java.awt.GraphicsConfiguration;
++import java.awt.GraphicsEnvironment;
++import java.awt.Insets;
++import java.awt.Rectangle;
++import java.awt.Toolkit;
++import java.lang.management.ManagementFactory;
++import java.nio.file.Path;
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ * Picks how much to scale up the whole UI, so that it is as large as it can be while every window still fits on the screen.
++ *
++ * Java fixes the UI scale (the sun.java2d.uiScale property) when it first starts up its graphics, and we can't find out how big
++ * the screen is without starting up the graphics.  So if the scale Java started with isn't the one we want, the client is
++ * started again in a new JVM with the right scale, and this one just waits for it to finish.
++ *
++ * Setting sun.java2d.uiScale yourself (the launchers do this if MOMIME_UI_SCALE is set) turns this off.
++ *
++ * Like MomClientKickOff, this deliberately doesn't declare a log, because it runs before log4j is configured.
++ */
++public final class MomClientUiScale
++{
++	/** Java's own system property for the UI scale */
++	public final static String UI_SCALE_PROPERTY = "sun.java2d.uiScale";
++
++	/** System property set on the restarted client, recording why it picked the scale it did */
++	public final static String UI_SCALE_CHOSEN_PROPERTY = "momime.uiScaleChosen";
++
++	/** Width of the widest window the client shows, before scaling (CitiesListUI) */
++	final static int LARGEST_WINDOW_WIDTH = 1010;
++
++	/** Height of the tallest window the client shows, before scaling (WizardsUI) */
++	final static int LARGEST_WINDOW_HEIGHT = 672;
++
++	/**
++	 * Prevent instantiation
++	 */
++	private MomClientUiScale ()
++	{
++	}
++
++	/**
++	 * Picks the scale.  From 2x upwards only whole numbers are used, so the pixel art stays sharp.  Below 2x, quarter steps are used if
++	 * Java supports them (it only does on Windows), because otherwise a typical 1920x1080 screen would be stuck at 1x, which is too small to play comfortably.
++	 *
++	 * @param usableWidth Width of the screen in real device pixels, less any taskbar
++	 * @param usableHeight Height of the screen in real device pixels, less any taskbar
++	 * @param fractionalScalesSupported Whether Java can scale the UI by fractions on this platform
++	 * @return Largest scale at which every window fits, never less than 1
++	 */
++	final static double chooseScale (final int usableWidth, final int usableHeight, final boolean fractionalScalesSupported)
++	{
++		final double fit = Math.min ((double) usableWidth / LARGEST_WINDOW_WIDTH, (double) usableHeight / LARGEST_WINDOW_HEIGHT);
++
++		final double scale;
++		if ((fit >= 2) || (!fractionalScalesSupported))
++			scale = Math.max (1, Math.floor (fit));
++		else
++			scale = Math.max (1, Math.floor (fit * 4) / 4);
++
++		return scale;
++	}
++
++	/**
++	 * If the UI scale wasn't set explicitly, picks one to suit the screen and, if Java started with a different scale, restarts the client with it.
++	 *
++	 * @param mainClass The class whose main method should be run again in the restarted client
++	 * @param args Command line arguments to pass on to the restarted client
++	 * @return Exit code of the restarted client, or null if the client wasn't restarted, and so should carry on starting up as normal
++	 * @throws Exception If there is a problem starting the restarted client
++	 */
++	final static Integer restartAtChosenScaleIfNeeded (final Class<?> mainClass, final String [] args) throws Exception
++	{
++		final Integer exitCode;
++		// On Mac, the system handles scaling for high resolution displays itself and Java ignores sun.java2d.uiScale
++		final String osName = System.getProperty ("os.name", "");
++		if ((System.getProperty (UI_SCALE_PROPERTY) != null) || (System.getProperty (UI_SCALE_CHOSEN_PROPERTY) != null) || (GraphicsEnvironment.isHeadless ()) ||
++			(osName.startsWith ("Mac")))
++			exitCode = null;
++		else
++		{
++			// Bounds and insets are in Java's scaled units, so multiply up by the scale Java started with to get real device pixels
++			final GraphicsConfiguration gc = GraphicsEnvironment.getLocalGraphicsEnvironment ().getDefaultScreenDevice ().getDefaultConfiguration ();
++			final double startScale = gc.getDefaultTransform ().getScaleX ();
++			final Rectangle bounds = gc.getBounds ();
++			final Insets insets = Toolkit.getDefaultToolkit ().getScreenInsets (gc);
++
++			final int usableWidth = (int) Math.round ((bounds.width - insets.left - insets.right) * startScale);
++			final int usableHeight = (int) Math.round ((bounds.height - insets.top - insets.bottom) * startScale);
++			final double chosenScale = chooseScale (usableWidth, usableHeight, osName.startsWith ("Windows"));
++
++			final String reason = chosenScale + " for usable screen " + usableWidth + "x" + usableHeight + " (system scale " + startScale + ")";
++			System.out.println ("UI scale: " + reason);
++
++			if (Math.abs (chosenScale - startScale) < 0.01)
++			{
++				System.setProperty (UI_SCALE_CHOSEN_PROPERTY, reason);
++				exitCode = null;
++			}
++			else
++			{
++				final List<String> command = new ArrayList<String> ();
++				command.add (Path.of (System.getProperty ("java.home"), "bin", "java").toString ());
++				command.addAll (ManagementFactory.getRuntimeMXBean ().getInputArguments ());
++				command.add ("-D" + UI_SCALE_PROPERTY + "=" + chosenScale);
++				command.add ("-D" + UI_SCALE_CHOSEN_PROPERTY + "=" + reason);
++				command.add ("-classpath");
++				command.add (System.getProperty ("java.class.path"));
++				command.add (mainClass.getName ());
++				command.addAll (List.of (args));
++
++				exitCode = new ProcessBuilder (command).inheritIO ().start ().waitFor ();
++			}
++		}
++
++		return exitCode;
++	}
++}
+diff --git a/Client/src/main/java/momime/client/ui/ClickLogger.java b/Client/src/main/java/momime/client/ui/ClickLogger.java
+new file mode 100644
+index 00000000..14c7a9e0
+--- /dev/null
++++ b/Client/src/main/java/momime/client/ui/ClickLogger.java
+@@ -0,0 +1,61 @@
++package momime.client.ui;
++
++import java.awt.AWTEvent;
++import java.awt.Component;
++import java.awt.Dialog;
++import java.awt.Frame;
++import java.awt.Toolkit;
++import java.awt.Window;
++import java.awt.event.MouseEvent;
++
++import javax.swing.AbstractButton;
++import javax.swing.JLabel;
++import javax.swing.SwingUtilities;
++
++import org.apache.commons.logging.Log;
++import org.apache.commons.logging.LogFactory;
++
++/**
++ * Logs every mouse button press: which window and component it landed on, where, and whether that component listens for clicks.
++ * Turned on by setting MOMIME_LOG_CLICKS, so players reporting that clicking something doesn't work can just send their client.log.
++ */
++public final class ClickLogger
++{
++	/** Class logger */
++	private final static Log log = LogFactory.getLog (ClickLogger.class);
++
++	/**
++	 * Prevent instantiation
++	 */
++	private ClickLogger ()
++	{
++	}
++
++	/**
++	 * Starts logging mouse presses
++	 */
++	public final static void install ()
++	{
++		log.info ("Logging all mouse clicks");
++		Toolkit.getDefaultToolkit ().addAWTEventListener ((e) ->
++		{
++			if ((e.getID () == MouseEvent.MOUSE_PRESSED) && (e instanceof MouseEvent me))
++			{
++				final Component c = me.getComponent ();
++				final Window w = (c instanceof Window cw) ? cw : SwingUtilities.getWindowAncestor (c);
++				final String windowTitle = (w instanceof Frame f) ? f.getTitle () : (w instanceof Dialog d) ? d.getTitle () : String.valueOf (w);
++
++				String text = null;
++				if (c instanceof JLabel l)
++					text = l.getText ();
++				else if (c instanceof AbstractButton b)
++					text = b.getText ();
++
++				log.info ("Mouse button " + me.getButton () + " pressed in window \"" + windowTitle + "\" on " + c.getClass ().getName () +
++					(((text == null) || (text.isEmpty ())) ? "" : (" \"" + text + "\"")) +
++					" at " + me.getX () + "," + me.getY () + " (screen " + me.getXOnScreen () + "," + me.getYOnScreen () + ")" +
++					", listens for clicks: " + ((c.getMouseListeners ().length > 0) || (c instanceof AbstractButton)));
++			}
++		}, AWTEvent.MOUSE_EVENT_MASK);
++	}
++}
+diff --git a/Client/src/test/java/momime/client/TestMomClientUiScale.java b/Client/src/test/java/momime/client/TestMomClientUiScale.java
+new file mode 100644
+index 00000000..4ddd32bf
+--- /dev/null
++++ b/Client/src/test/java/momime/client/TestMomClientUiScale.java
+@@ -0,0 +1,41 @@
++package momime.client;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++
++import org.junit.jupiter.api.Test;
++
++/**
++ * Tests the MomClientUiScale class
++ */
++public final class TestMomClientUiScale
++{
++	/**
++	 * Tests the chooseScale method on common screen sizes, less a 48 pixel Windows 11 taskbar
++	 */
++	@Test
++	public final void testChooseScale ()
++	{
++		// Too small to fit everything even at 1x, but never go below 1x
++		assertEquals (1.0, MomClientUiScale.chooseScale (1024, 720, true));
++		assertEquals (1.0, MomClientUiScale.chooseScale (1366, 720, true));
++
++		// Quarter steps below 2x
++		assertEquals (1.25, MomClientUiScale.chooseScale (1600, 852, true));
++		assertEquals (1.5, MomClientUiScale.chooseScale (1920, 1032, true));
++		assertEquals (1.75, MomClientUiScale.chooseScale (1920, 1200, true));
++
++		// Whole numbers from 2x up
++		assertEquals (2.0, MomClientUiScale.chooseScale (2560, 1392, true));
++		assertEquals (3.0, MomClientUiScale.chooseScale (3840, 2112, true));
++
++		// Exactly the size of the largest window at 2x
++		assertEquals (2.0, MomClientUiScale.chooseScale (MomClientUiScale.LARGEST_WINDOW_WIDTH * 2, MomClientUiScale.LARGEST_WINDOW_HEIGHT * 2, true));
++		assertEquals (1.75, MomClientUiScale.chooseScale (MomClientUiScale.LARGEST_WINDOW_WIDTH * 2 - 1, MomClientUiScale.LARGEST_WINDOW_HEIGHT * 2, true));
++
++		// Without fractional scales (Linux), only whole numbers
++		assertEquals (1.0, MomClientUiScale.chooseScale (1920, 1032, false));
++		assertEquals (2.0, MomClientUiScale.chooseScale (2560, 1392, false));
++		assertEquals (3.0, MomClientUiScale.chooseScale (3840, 2112, false));
++		assertEquals (1.0, MomClientUiScale.chooseScale (800, 600, false));
++	}
++}

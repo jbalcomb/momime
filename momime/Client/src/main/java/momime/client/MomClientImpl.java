@@ -44,6 +44,7 @@ import momime.client.database.NewGameDatabase;
 import momime.client.graphics.database.GraphicsDatabaseConstants;
 import momime.client.language.database.LanguageDatabaseHolder;
 import momime.client.language.database.MomLanguagesEx;
+import momime.client.ui.ClickLogger;
 import momime.client.ui.PlayerColourImageGenerator;
 import momime.client.ui.dialogs.CastCombatSpellFromUI;
 import momime.client.ui.dialogs.MessageBoxUI;
@@ -823,7 +824,13 @@ public final class MomClientImpl extends MultiplayerSessionClientImpl implements
 		});
 		
 		// To be correct, should start up the first Swing frame in the Swing thread
-		log.info ("Starting up UI");
+		log.info ("Starting up UI, UI scale " + System.getProperty (MomClientUiScale.UI_SCALE_PROPERTY, "set by the system") +
+			((System.getProperty (MomClientUiScale.UI_SCALE_CHOSEN_PROPERTY) == null) ? "" : (", chosen as " + System.getProperty (MomClientUiScale.UI_SCALE_CHOSEN_PROPERTY))));
+
+		// For diagnosing reports of clicks not working: set MOMIME_LOG_CLICKS=1 to log what every mouse click lands on
+		if (System.getenv ("MOMIME_LOG_CLICKS") != null)
+			ClickLogger.install ();
+
 		SwingUtilities.invokeLater (() ->
 		{
 			try
