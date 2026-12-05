@@ -1,0 +1,143 @@
+diff --git a/Client/src/main/resources/momime.client.spring/momime-client-beans.xml b/Client/src/main/resources/momime.client.spring/momime-client-beans.xml
+index 5cdf3c9e..b1436c85 100644
+--- a/Client/src/main/resources/momime.client.spring/momime-client-beans.xml
++++ b/Client/src/main/resources/momime.client.spring/momime-client-beans.xml
+@@ -924,7 +924,7 @@ http://www.springframework.org/schema/context http://www.springframework.org/sch
+ 				<ref bean="objectFactoryMap" />
+ 			</array>
+ 		</property>
+-		<property name="conversationTag" value="#{'MoMIME-' + '${momime.client.version}'}" />
++		<property name="conversationTag" value="#{T(momime.common.MomProtocolVersion).CONVERSATION_TAG}" />
+ 		<property name="compress" value="#{clientConfig.compressDataSentToServer}" />
+ 		<property name="decompress" value="#{clientConfig.decompressDataReceivedFromServer}" />
+ 		<property name="mainMenuUI" ref="mainMenuUI" />
+diff --git a/Common/src/main/java/momime/common/MomProtocolVersion.java b/Common/src/main/java/momime/common/MomProtocolVersion.java
+new file mode 100644
+index 00000000..48a7f039
+--- /dev/null
++++ b/Common/src/main/java/momime/common/MomProtocolVersion.java
+@@ -0,0 +1,36 @@
++package momime.common;
++
++/**
++ * Which clients and servers can play together.  They can if, and only if, they have the same protocol version.
++ *
++ * The client and server each start their network stream with CONVERSATION_TAG, and a mismatch is reported to the player as
++ * "this server appears to be running ... instead of ...".  It is deliberately separate from the release version, so a release that
++ * only changes the client (or only the server) can still play with the previous release.
++ *
++ * Raise PROTOCOL_VERSION when a release can't play with the previous one, which is when:
++ * <ul>
++ * <li>A message, or anything in one, is removed, renamed or changes meaning, or a new message is added (an older client or server
++ *     wouldn't know what to do with it).  Adding an optional element to an existing message is fine, since older versions ignore it.</li>
++ * <li>The common database schema changes in the same ways, because the server sends its database to clients as they join.
++ *     The database's contents never need to match; the client always uses the server's.</li>
++ * <li>Shared calculations in momime.common change in a way players would see, e.g. a production or combat calculation.
++ *     The server's result is always the one that counts, but the client works out its own copy to display, so they would disagree.</li>
++ * </ul>
++ *
++ * TestMomProtocolVersion fails when the message or database schemas change, as a reminder to decide whether to raise it.
++ */
++public final class MomProtocolVersion
++{
++	/** Raise this when a release can't play with the previous release; see class description */
++	public final static int PROTOCOL_VERSION = 1;
++
++	/** Tag the client and server start their network stream with */
++	public final static String CONVERSATION_TAG = "MoMIME-protocol-" + PROTOCOL_VERSION;
++
++	/**
++	 * Prevent instantiation
++	 */
++	private MomProtocolVersion ()
++	{
++	}
++}
+diff --git a/Common/src/test/java/momime/common/TestMomProtocolVersion.java b/Common/src/test/java/momime/common/TestMomProtocolVersion.java
+new file mode 100644
+index 00000000..4dead399
+--- /dev/null
++++ b/Common/src/test/java/momime/common/TestMomProtocolVersion.java
+@@ -0,0 +1,69 @@
++package momime.common;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertNotNull;
++
++import java.io.InputStream;
++import java.nio.charset.StandardCharsets;
++import java.security.MessageDigest;
++import java.util.HexFormat;
++
++import org.junit.jupiter.api.Test;
++
++/**
++ * Tests the MomProtocolVersion class
++ */
++public final class TestMomProtocolVersion
++{
++	/** Schemas that define what goes between client and server: the messages, and the databases the server sends */
++	private final static String [] WIRE_SCHEMAS =
++	{
++		"/momime.common.messages/MoMIMEMessages.xsd",
++		"/momime.common.messages/MoMIMEClientToServerMessages.xsd",
++		"/momime.common.messages/MoMIMEServerToClientMessages.xsd",
++		"/momime.common.database/MoMIMECommonDatabase.xsd",
++		"/momime.client.database/MoMIMEClientDatabase.xsd"
++	};
++
++	/**
++	 * Fingerprint of WIRE_SCHEMAS when PROTOCOL_VERSION was last reviewed.
++	 *
++	 * If this test fails, a schema that defines what goes between client and server has changed.  Read the class description of
++	 * MomProtocolVersion and decide whether the change means this release can't play with the previous one.  If it does,
++	 * raise PROTOCOL_VERSION.  Either way, update this to the new fingerprint the test reports.
++	 */
++	private final static String REVIEWED_FINGERPRINT = "5673311e9c56e39ec005499adf3e65a0711c4312c2d1978bcda4c487cda88429";
++
++	/**
++	 * Fails when the wire schemas change, as a reminder to decide whether to raise PROTOCOL_VERSION
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testWireSchemasReviewed () throws Exception
++	{
++		final MessageDigest digest = MessageDigest.getInstance ("SHA-256");
++		for (final String schema : WIRE_SCHEMAS)
++			try (final InputStream in = getClass ().getResourceAsStream (schema))
++			{
++				assertNotNull (in, "Couldn't find " + schema);
++
++				// Ignore line endings, so the fingerprint is the same whether files were checked out on Windows or Linux
++				final String text = new String (in.readAllBytes (), StandardCharsets.UTF_8).replace ("\r\n", "\n");
++				digest.update (schema.getBytes (StandardCharsets.UTF_8));
++				digest.update (text.getBytes (StandardCharsets.UTF_8));
++			}
++
++		final String fingerprint = HexFormat.of ().formatHex (digest.digest ());
++		assertEquals (REVIEWED_FINGERPRINT, fingerprint, "A schema defining what goes between client and server has changed. " +
++			"Decide whether MomProtocolVersion.PROTOCOL_VERSION needs raising (see its class description), then set REVIEWED_FINGERPRINT to " + fingerprint);
++	}
++
++	/**
++	 * The conversation tag must not contain the release version, or every release would be incompatible with every other
++	 */
++	@Test
++	public final void testConversationTag ()
++	{
++		assertEquals ("MoMIME-protocol-" + MomProtocolVersion.PROTOCOL_VERSION, MomProtocolVersion.CONVERSATION_TAG);
++	}
++}
+diff --git a/Server/src/main/resources/momime.server.spring/momime-server-beans.xml b/Server/src/main/resources/momime.server.spring/momime-server-beans.xml
+index 117b91ce..6af2ada7 100644
+--- a/Server/src/main/resources/momime.server.spring/momime-server-beans.xml
++++ b/Server/src/main/resources/momime.server.spring/momime-server-beans.xml
+@@ -362,7 +362,7 @@ http://www.springframework.org/schema/context http://www.springframework.org/sch
+ 		<property name="userRegistry" ref="userRegistry" />
+ 		<property name="newGameDatabaseMessage" ref="newGameDatabaseMessage" />
+ 		<property name="port" value="#{serverConfig.portNumber}" />
+-		<property name="conversationTag" value="#{'MoMIME-' + '${momime.server.version}'}" />
++		<property name="conversationTag" value="#{T(momime.common.MomProtocolVersion).CONVERSATION_TAG}" />
+ 		<property name="compress" value="#{serverConfig.compressDataSentToClient}" />
+ 		<property name="decompress" value="#{serverConfig.decompressDataReceivedFromClient}" />
+ 		<property name="sessionThreadFactory" ref="sessionThreadFactory" />
