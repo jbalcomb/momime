@@ -924,7 +924,7 @@ http://www.springframework.org/schema/context http://www.springframework.org/sch
 				<ref bean="objectFactoryMap" />
 			</array>
 		</property>
-		<property name="conversationTag" value="#{'MoMIME-' + '${momime.client.version}'}" />
+		<property name="conversationTag" value="#{T(momime.common.MomProtocolVersion).CONVERSATION_TAG}" />
 		<property name="compress" value="#{clientConfig.compressDataSentToServer}" />
 		<property name="decompress" value="#{clientConfig.decompressDataReceivedFromServer}" />
 		<property name="mainMenuUI" ref="mainMenuUI" />
