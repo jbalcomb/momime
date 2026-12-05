@@ -20,6 +20,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.graphics.database.GraphicsDatabaseEx;
@@ -136,8 +137,8 @@ public final class TestHelpUI extends ClientTestData
 		help.setTextUtils (new TextUtilsImpl ());
 		help.setSpringExpressionReplacer (replacer);
 		
-		help.showPickID ("RT01");
-		Thread.sleep (5000);
+		// The help screen displays itself, so put it far off screen first
+		UITestSupport.assertLooksRightOnceLoaded (() -> { help.createFrame (); help.getFrame ().setLocation (-10000, -10000); help.showPickID ("RT01"); return help.getFrame (); });
 		help.setVisible (false);
 	}
 
@@ -212,8 +213,8 @@ public final class TestHelpUI extends ClientTestData
 		help.setTextUtils (new TextUtilsImpl ());
 		help.setSpringExpressionReplacer (replacer);
 		
-		help.showPickID ("MB01");
-		Thread.sleep (5000);
+		// The help screen displays itself, so put it far off screen first
+		UITestSupport.assertLooksRightOnceLoaded (() -> { help.createFrame (); help.getFrame ().setLocation (-10000, -10000); help.showPickID ("MB01"); return help.getFrame (); });
 		help.setVisible (false);
 	}
 
@@ -302,8 +303,8 @@ public final class TestHelpUI extends ClientTestData
 
 		final ExpandedUnitDetails xu = mock (ExpandedUnitDetails.class);
 		
-		help.showUnitSkillID ("US020", xu);
-		Thread.sleep (5000);
+		// The help screen displays itself, so put it far off screen first
+		UITestSupport.assertLooksRightOnceLoaded (() -> { help.createFrame (); help.getFrame ().setLocation (-10000, -10000); help.showUnitSkillID ("US020", xu); return help.getFrame (); });
 		help.setVisible (false);
 	}
 
@@ -443,8 +444,8 @@ public final class TestHelpUI extends ClientTestData
 
 		final ExpandedUnitDetails xu = mock (ExpandedUnitDetails.class);
 		
-		help.showUnitSkillID ("UA01", xu);
-		Thread.sleep (5000);
+		// The help screen displays itself, so put it far off screen first
+		UITestSupport.assertLooksRightOnceLoaded (() -> { help.createFrame (); help.getFrame ().setLocation (-10000, -10000); help.showUnitSkillID ("UA01", xu); return help.getFrame (); });
 		help.setVisible (false);
 	}
 
@@ -519,8 +520,8 @@ public final class TestHelpUI extends ClientTestData
 		help.setTextUtils (new TextUtilsImpl ());
 		help.setSpringExpressionReplacer (replacer);
 		
-		help.showCombatAreaEffectID ("CSE048");
-		Thread.sleep (5000);
+		// The help screen displays itself, so put it far off screen first
+		UITestSupport.assertLooksRightOnceLoaded (() -> { help.createFrame (); help.getFrame ().setLocation (-10000, -10000); help.showCombatAreaEffectID ("CSE048"); return help.getFrame (); });
 		help.setVisible (false);
 	}
 
@@ -626,8 +627,8 @@ public final class TestHelpUI extends ClientTestData
 
 		final PlayerPublicDetails castingPlayer = new PlayerPublicDetails (pd, null, null);
 
-		help.showCitySpellEffectID ("SE110", "SP110", castingPlayer);
-		Thread.sleep (5000);
+		// The help screen displays itself, so put it far off screen first
+		UITestSupport.assertLooksRightOnceLoaded (() -> { help.createFrame (); help.getFrame ().setLocation (-10000, -10000); help.showCitySpellEffectID ("SE110", "SP110", castingPlayer); return help.getFrame (); });
 		help.setVisible (false);
 	}
 
@@ -745,8 +746,8 @@ public final class TestHelpUI extends ClientTestData
 		
 		final PlayerPublicDetails castingPlayer = new PlayerPublicDetails (pd, null, null);
 		
-		help.showSpellID ("SP048", castingPlayer);
-		Thread.sleep (5000);
+		// The help screen displays itself, so put it far off screen first
+		UITestSupport.assertLooksRightOnceLoaded (() -> { help.createFrame (); help.getFrame ().setLocation (-10000, -10000); help.showSpellID ("SP048", castingPlayer); return help.getFrame (); });
 		help.setVisible (false);
 	}
 
@@ -837,8 +838,8 @@ public final class TestHelpUI extends ClientTestData
 		help.setTextUtils (new TextUtilsImpl ());
 		help.setSpringExpressionReplacer (replacer);
 		
-		help.showHeroItemSlotTypeID ("IST01");
-		Thread.sleep (5000);
+		// The help screen displays itself, so put it far off screen first
+		UITestSupport.assertLooksRightOnceLoaded (() -> { help.createFrame (); help.getFrame ().setLocation (-10000, -10000); help.showHeroItemSlotTypeID ("IST01"); return help.getFrame (); });
 		help.setVisible (false);
 	}
 }

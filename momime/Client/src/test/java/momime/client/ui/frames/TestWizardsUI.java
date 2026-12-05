@@ -16,12 +16,12 @@ import com.ndg.multiplayer.session.MultiplayerSessionUtils;
 import com.ndg.multiplayer.session.PlayerPublicDetails;
 import com.ndg.multiplayer.sessionbase.PlayerDescription;
 import com.ndg.multiplayer.sessionbase.PlayerType;
-import com.ndg.utils.random.RandomUtilsImpl;
 import com.ndg.utils.swing.ModifiedImageCacheImpl;
 import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.language.LanguageChangeMaster;
@@ -237,7 +237,7 @@ public final class TestWizardsUI extends ClientTestData
 		
 		// This is only used for a tiny random number function, easier to use real one than to mock it
 		final PlayerPickClientUtilsImpl playerPickClientUtils = new PlayerPickClientUtilsImpl ();
-		playerPickClientUtils.setRandomUtils (new RandomUtilsImpl ());
+		playerPickClientUtils.setRandomUtils (UITestSupport.fixedRandom ());
 		
 		final TextUtilsImpl textUtils = new TextUtilsImpl ();
 		textUtils.setLanguageHolder (langHolder);
@@ -261,9 +261,6 @@ public final class TestWizardsUI extends ClientTestData
 		wizards.setKnownWizardUtils (knownWizardUtils);
 
 		// Display form		
-		wizards.setVisible (true);
-		wizards.wizardButtons.get (0).doClick ();
-		Thread.sleep (5000);
-		wizards.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { wizards.createFrame (); wizards.wizardButtons.get (0).doClick (); return wizards.getFrame (); });
 	}
 }

@@ -15,6 +15,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.language.LanguageChangeMaster;
@@ -150,9 +151,6 @@ public final class TestQueuedSpellsUI extends ClientTestData
 		queue.setQueuedSpellListCellRenderer (renderer);
 
 		// Display form		
-		queue.setVisible (true);
-		queue.updateQueuedSpells ();
-		Thread.sleep (5000);
-		queue.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { queue.createFrame (); queue.updateQueuedSpells (); return queue.getFrame (); });
 	}
 }

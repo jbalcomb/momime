@@ -11,6 +11,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.language.LanguageChangeMaster;
 import momime.client.language.database.LanguageDatabaseHolder;
@@ -71,8 +72,6 @@ public final class TestSelectAdvisorUI extends ClientTestData
 		advisors.setSmallFont (CreateFontsForTests.getSmallFont ());
 
 		// Display form		
-		advisors.setVisible (true);
-		Thread.sleep (5000);
-		advisors.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { advisors.createFrame (); return advisors.getFrame (); });
 	}
 }

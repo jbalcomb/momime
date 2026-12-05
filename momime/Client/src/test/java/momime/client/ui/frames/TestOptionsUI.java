@@ -19,6 +19,7 @@ import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.Marshaller;
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.config.MomImeClientConfig;
@@ -169,8 +170,6 @@ public final class TestOptionsUI extends ClientTestData
 		options.setClient (mock (MomClient.class));
 
 		// Display form		
-		options.setVisible (true);
-		Thread.sleep (5000);
-		options.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { options.createFrame (); return options.getFrame (); });
 	}
 }

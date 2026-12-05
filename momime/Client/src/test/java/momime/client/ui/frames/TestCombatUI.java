@@ -27,6 +27,7 @@ import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
 import jakarta.xml.bind.Unmarshaller;
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.audio.MomAudioPlayer;
@@ -293,7 +294,7 @@ public final class TestCombatUI extends ClientTestData
 		// Give it some dummy images for the terrain
 		final BufferedImage [] combatMapBitmaps = new BufferedImage [combatMapTileSet.getAnimationFrameCount ()];
 		for (int n = 0; n < combatMapBitmaps.length; n++)
-			combatMapBitmaps [n] = createSolidImage (640, 362, (new int [] {0x200000, 0x002000, 0x000020}) [n]);
+			combatMapBitmaps [n] = createSolidImage (640, 362, 0x200000);		// All the same, since CombatUI picks the frame from the clock, so a golden image can't predict which
 		
 		final CombatMapBitmapGenerator gen = mock (CombatMapBitmapGenerator.class);
 		when (gen.generateCombatMapBitmaps (combatMap, arcanus, false)).thenReturn (combatMapBitmaps);
@@ -392,10 +393,6 @@ public final class TestCombatUI extends ClientTestData
 
 		// Display form
 		combat.initNewCombat ();
-		combat.setVisible (true);
-		combat.setSelectedUnitInCombat (selectedUnit);
-		
-		Thread.sleep (5000);
-		combat.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { combat.createFrame (); combat.setSelectedUnitInCombat (selectedUnit); return combat.getFrame (); });
 	}
 }

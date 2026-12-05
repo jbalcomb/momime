@@ -11,6 +11,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.audio.MomAudioPlayer;
@@ -150,9 +151,7 @@ public final class TestWizardWonUI extends ClientTestData
 		
 		// Display form		
 		wizardWon.setModal (false);
-		wizardWon.setVisible (true);
-		Thread.sleep (20000);
-		wizardWon.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { wizardWon.createDialog (); return wizardWon.getDialog (); });
 	}
 
 	/**

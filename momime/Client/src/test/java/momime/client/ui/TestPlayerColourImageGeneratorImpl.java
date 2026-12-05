@@ -296,9 +296,7 @@ public final class TestPlayerColourImageGeneratorImpl
 		frame.setDefaultCloseOperation (WindowConstants.DISPOSE_ON_CLOSE);
 		frame.setLocationRelativeTo (null);
 		
-		frame.setVisible (true);
-		Thread.sleep (5000);
-		frame.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { frame.pack (); return frame; });
 	}
 	
 	/**
@@ -661,9 +659,7 @@ public final class TestPlayerColourImageGeneratorImpl
 		frame.setDefaultCloseOperation (WindowConstants.DISPOSE_ON_CLOSE);
 		frame.setLocationRelativeTo (null);
 		
-		frame.setVisible (true);
-		Thread.sleep (5000);
-		frame.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { frame.pack (); return frame; });
 	}
 	
 	/**

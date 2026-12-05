@@ -14,6 +14,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.language.LanguageChangeMaster;
@@ -97,8 +98,6 @@ public final class TestTaxRateUI extends ClientTestData
 		tax.setTextUtils (new TextUtilsImpl ());
 
 		// Display form		
-		tax.setVisible (true);
-		Thread.sleep (5000);
-		tax.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { tax.createFrame (); return tax.getFrame (); });
 	}
 }

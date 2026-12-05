@@ -14,6 +14,7 @@ import com.ndg.multiplayer.sessionbase.PlayerType;
 import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.language.LanguageChangeMaster;
@@ -145,8 +146,6 @@ public final class TestAlchemyUI extends ClientTestData
 		alchemy.setSmallFont (CreateFontsForTests.getSmallFont ());
 
 		// Display form		
-		alchemy.setVisible (true);
-		Thread.sleep (5000);
-		alchemy.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { alchemy.createFrame (); return alchemy.getFrame (); });
 	}
 }

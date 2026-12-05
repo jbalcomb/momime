@@ -17,6 +17,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.calculations.ClientCityCalculations;
@@ -274,8 +275,6 @@ public final class TestChangeConstructionUI extends ClientTestData
 		changeConstruction.setAnim (anim);
 
 		// Display form		
-		changeConstruction.setVisible (true);
-		Thread.sleep (5000);
-		changeConstruction.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { changeConstruction.createFrame (); return changeConstruction.getFrame (); });
 	}
 }

@@ -34,6 +34,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.zorder.ZOrderGraphicsImmediateImpl;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.audio.MomAudioPlayer;
@@ -648,11 +649,7 @@ public final class TestUnitClientUtilsImpl extends ClientTestData
 		frame.setResizable (false);
 		frame.pack ();
 		frame.setDefaultCloseOperation (WindowConstants.DISPOSE_ON_CLOSE);
-		frame.setLocationRelativeTo (null);
-		
-		frame.setVisible (true);
-		Thread.sleep (5000);
-		frame.setVisible (false);
+		UITestSupport.assertLooksRight (() -> frame);
 	}
 	
 	/**

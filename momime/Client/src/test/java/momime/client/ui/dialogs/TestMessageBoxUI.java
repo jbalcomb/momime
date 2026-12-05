@@ -14,6 +14,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.language.LanguageChangeMaster;
 import momime.client.language.database.LanguageDatabaseHolder;
@@ -70,9 +71,7 @@ public final class TestMessageBoxUI extends ClientTestData
 		
 		// Display form
 		box.setModal (false);
-		box.setVisible (true);
-		Thread.sleep (5000);
-		box.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { box.createDialog (); return box.getDialog (); });
 	}
 
 	/**
@@ -119,9 +118,7 @@ public final class TestMessageBoxUI extends ClientTestData
 		
 		// Display form		
 		box.setModal (false);
-		box.setVisible (true);
-		Thread.sleep (5000);
-		box.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { box.createDialog (); return box.getDialog (); });
 	}
 
 	/**
@@ -169,9 +166,7 @@ public final class TestMessageBoxUI extends ClientTestData
 		
 		// Display form		
 		box.setModal (false);
-		box.setVisible (true);
-		Thread.sleep (5000);
-		box.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { box.createDialog (); return box.getDialog (); });
 	}
 
 	/**
@@ -220,8 +215,6 @@ public final class TestMessageBoxUI extends ClientTestData
 		
 		// Display form		
 		box.setModal (false);
-		box.setVisible (true);
-		Thread.sleep (5000);
-		box.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { box.createDialog (); return box.getDialog (); });
 	}
 }

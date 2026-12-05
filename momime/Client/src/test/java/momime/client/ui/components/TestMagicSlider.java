@@ -14,6 +14,7 @@ import com.ndg.utils.swing.GridBagConstraintsNoFill;
 import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 
+import momime.client.ui.UITestSupport;
 import momime.common.database.CommonDatabaseConstants;
 
 /**
@@ -53,8 +54,6 @@ public final class TestMagicSlider
 		frame.pack ();
 		frame.setPreferredSize (frame.getSize ());
 
-		frame.setVisible (true);
-		Thread.sleep (5000);
-		frame.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { frame.pack (); return frame; });
 	}
 }

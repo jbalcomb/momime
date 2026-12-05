@@ -18,6 +18,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.audio.MomAudioPlayer;
@@ -209,8 +210,6 @@ public final class TestSpellOfMasteryEndUI extends ClientTestData
 		
 		// Display form		
 		spellOfMasteryEnd.setModal (false);
-		spellOfMasteryEnd.setVisible (true);
-		Thread.sleep (20000);
-		spellOfMasteryEnd.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { spellOfMasteryEnd.createDialog (); return spellOfMasteryEnd.getDialog (); });
 	}
 }

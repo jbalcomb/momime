@@ -3,10 +3,8 @@ package momime.client.ui;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.awt.Component;
-import java.awt.Container;
 import java.awt.EventQueue;
 import java.awt.Graphics2D;
-import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.Window;
 import java.awt.event.InputEvent;
@@ -15,22 +13,27 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Predicate;
 
 import javax.imageio.ImageIO;
-import javax.swing.JLabel;
 import javax.swing.RepaintManager;
 import javax.swing.RootPaneContainer;
-import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+
+import com.ndg.utils.random.RandomUtils;
 
 /**
  * Support for testing windows without displaying them or touching the real mouse and keyboard.
  *
- * - Windows are laid out (see MomClientFrameUI.createFrame) but never shown.
- * - render paints a window into an image, at any UI scale, and assertMatchesGolden compares it with an approved "golden" image.
+ * - Windows are laid out (see MomClientFrameUI.createFrame and MomClientDialogUI.createDialog) but never shown.
+ * - assertLooksRight creates a window, paints it and compares it with an approved "golden" image named after the test.
+ *   render paints a window at any UI scale, for checking other scales or states with assertMatchesGolden.
+ * - fixedRandom gives the same random numbers every run, for windows that pick things at random.
  * - click sends mouse events to a window as if the user clicked at a point in it.  The events go through Swing's normal routing
  *   to whichever component is under that point, exactly as a real click does.
  *
@@ -101,36 +104,141 @@ public final class UITestSupport
 	public final static BufferedImage render (final Window window, final double scale) throws Exception
 	{
 		final AtomicReference<BufferedImage> image = new AtomicReference<BufferedImage> ();
-		onSwingThread (() ->
+		onSwingThread (() -> image.set (paint (window, scale)));
+		return image.get ();
+	}
+
+	/**
+	 * The usual way to test what a window looks like: creates it and paints it in one go in the Swing thread, so that animation timers can't
+	 * fire in between and every run sees the same first frame of any animation, then compares it with its golden image.
+	 *
+	 * The golden image is named after the test, as TestClass.testMethod-n.png without the "Test" prefix, where n counts the checks
+	 * within that test.  So tests that share a helper method still each get their own image.
+	 *
+	 * @param create Creates and lays out the window without displaying it, e.g. () -> { ui.createFrame (); return ui.getFrame (); }
+	 * @throws Exception If there is a problem
+	 */
+	public final static void assertLooksRight (final WindowCreator create) throws Exception
+	{
+		final String name = nameAfterTest ();
+		final AtomicReference<BufferedImage> image = new AtomicReference<BufferedImage> ();
+		onSwingThread (() -> image.set (paint (create.create (), 1)));
+		assertMatchesGolden (image.get (), name);
+	}
+
+	/**
+	 * Like assertLooksRight, but for windows that load something in the background, such as images in help text: keeps painting until
+	 * two paints in a row match.  Don't use it for windows with continuous animations, which never stop changing.
+	 *
+	 * @param create Creates and lays out the window without displaying it
+	 * @throws Exception If there is a problem
+	 */
+	public final static void assertLooksRightOnceLoaded (final WindowCreator create) throws Exception
+	{
+		final String name = nameAfterTest ();
+		final AtomicReference<Window> window = new AtomicReference<Window> ();
+		onSwingThread (() -> window.set (create.create ()));
+		assertMatchesGolden (renderWhenStill (window.get (), 1), name);
+	}
+
+	/**
+	 * @return Random number generator that gives the same numbers every run, for windows that pick things at random, like which spell book images to show
+	 */
+	public final static RandomUtils fixedRandom ()
+	{
+		final Random random = new Random (1);
+		return new RandomUtils ()
 		{
-			final Component root = ((RootPaneContainer) window).getRootPane ();
-			final BufferedImage img = new BufferedImage ((int) Math.ceil (root.getWidth () * scale), (int) Math.ceil (root.getHeight () * scale), BufferedImage.TYPE_INT_ARGB);
-			final Graphics2D g = img.createGraphics ();
+			@Override
+			public final int nextInt (final int n)
+			{
+				return random.nextInt (n);
+			}
+
+			@Override
+			public final boolean nextBoolean ()
+			{
+				return random.nextBoolean ();
+			}
+
+			@Override
+			public final double nextDouble ()
+			{
+				return random.nextDouble ();
+			}
+
+			@Override
+			public final double nextGaussian ()
+			{
+				return random.nextGaussian ();
+			}
+		};
+	}
+
+	/** How many golden images each test has checked so far */
+	private final static Map<String, Integer> CHECKS_PER_TEST = new HashMap<String, Integer> ();
+
+	/**
+	 * @return Name for the next golden image of the JUnit test method that's running, as ClassWithoutTest.testMethod-n
+	 */
+	private final static String nameAfterTest ()
+	{
+		final String test = StackWalker.getInstance (StackWalker.Option.RETAIN_CLASS_REFERENCE).walk (frames -> frames.filter (f ->
+		{
 			try
 			{
-				g.setRenderingHint (RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-				g.scale (scale, scale);
+				return f.getDeclaringClass ().getDeclaredMethod (f.getMethodName ()).isAnnotationPresent (Test.class);
+			}
+			catch (final NoSuchMethodException e)
+			{
+				return false;
+			}
+		}).map (f -> f.getDeclaringClass ().getSimpleName ().replaceFirst ("^Test", "") + "." + f.getMethodName ()).findFirst ()).orElseThrow ();
 
-				// Paint straight into the image, rather than via Swing's back buffer for the screen
-				final RepaintManager rm = RepaintManager.currentManager (root);
-				final boolean doubleBuffered = rm.isDoubleBufferingEnabled ();
-				rm.setDoubleBufferingEnabled (false);
-				try
-				{
-					root.paint (g);
-				}
-				finally
-				{
-					rm.setDoubleBufferingEnabled (doubleBuffered);
-				}
+		synchronized (CHECKS_PER_TEST)
+		{
+			final int n = CHECKS_PER_TEST.merge (test, 1, Integer::sum);
+			return test + "-" + n;
+		}
+	}
+
+	/**
+	 * @param window Window to paint, which must have been laid out but needn't be visible; must be called in the Swing thread
+	 * @param scale UI scale to paint at
+	 * @return Image of the window
+	 */
+	private final static BufferedImage paint (final Window window, final double scale)
+	{
+		// Changes such as filling a table only lay the window out again later, so make sure that's happened before painting
+		window.validate ();
+
+		final Component root = (window instanceof RootPaneContainer rpc) ? rpc.getRootPane () : window;
+		final BufferedImage img = new BufferedImage (Math.max (1, (int) Math.ceil (root.getWidth () * scale)), Math.max (1, (int) Math.ceil (root.getHeight () * scale)),
+			BufferedImage.TYPE_INT_ARGB);
+		final Graphics2D g = img.createGraphics ();
+		try
+		{
+			g.setRenderingHint (RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+			g.scale (scale, scale);
+
+			// Paint straight into the image, rather than via Swing's back buffer for the screen
+			final RepaintManager rm = RepaintManager.currentManager (root);
+			final boolean doubleBuffered = rm.isDoubleBufferingEnabled ();
+			rm.setDoubleBufferingEnabled (false);
+			try
+			{
+				root.paint (g);
 			}
 			finally
 			{
-				g.dispose ();
+				rm.setDoubleBufferingEnabled (doubleBuffered);
 			}
-			image.set (img);
-		});
-		return image.get ();
+		}
+		finally
+		{
+			g.dispose ();
+		}
+		return img;
 	}
 
 	/**
@@ -295,51 +403,16 @@ public final class UITestSupport
 	}
 
 	/**
-	 * @param window Window to search
-	 * @param test What to look for
-	 * @return Centre of the first visible component that passes the test, in the window's coordinates
+	 * Creates a window to test, without displaying it
 	 */
-	public final static Point centreOf (final Window window, final Predicate<Component> test)
+	@FunctionalInterface
+	public interface WindowCreator
 	{
-		final Component c = find (window, test);
-		if (c == null)
-			fail ("Couldn't find the component in " + window);
-
-		return SwingUtilities.convertPoint (c, c.getWidth () / 2, c.getHeight () / 2, window);
-	}
-
-	/**
-	 * @param text Text to look for
-	 * @return Test for a label showing exactly that text
-	 */
-	public final static Predicate<Component> labelWithText (final String text)
-	{
-		return (c) -> (c instanceof JLabel l) && (text.equals (l.getText ()));
-	}
-
-	/**
-	 * @param container Container to search
-	 * @param test What to look for
-	 * @return First visible component in the container (including itself) that passes the test, or null
-	 */
-	private final static Component find (final Component container, final Predicate<Component> test)
-	{
-		// The window itself is never shown, so only check visibility of what's inside it
-		if ((!container.isVisible ()) && (!(container instanceof Window)))
-			return null;
-
-		if (test.test (container))
-			return container;
-
-		if (container instanceof Container ct)
-			for (final Component child : ct.getComponents ())
-			{
-				final Component found = find (child, test);
-				if (found != null)
-					return found;
-			}
-
-		return null;
+		/**
+		 * @return Window, laid out but not displayed
+		 * @throws Exception If there is a problem
+		 */
+		public Window create () throws Exception;
 	}
 
 	/**

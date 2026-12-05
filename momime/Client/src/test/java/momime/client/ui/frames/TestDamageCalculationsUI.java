@@ -13,6 +13,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.calculations.damage.DamageCalculationText;
 import momime.client.language.LanguageChangeMaster;
@@ -92,8 +93,6 @@ public final class TestDamageCalculationsUI extends ClientTestData
 		}
 		
 		// Display form		
-		box.setVisible (true);
-		Thread.sleep (5000);
-		box.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { box.createFrame (); return box.getFrame (); });
 	}
 }

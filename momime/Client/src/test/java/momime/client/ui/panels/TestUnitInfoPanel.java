@@ -27,6 +27,7 @@ import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.actions.LoggingAction;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.calculations.ClientCityCalculations;
@@ -196,9 +197,7 @@ public final class TestUnitInfoPanel extends ClientTestData
 		frame.pack ();
 		frame.setLocationRelativeTo (null);
 
-		frame.setVisible (true);
-		Thread.sleep (5000);
-		frame.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { frame.pack (); return frame; });
 	}
 
 	/**
@@ -437,9 +436,7 @@ public final class TestUnitInfoPanel extends ClientTestData
 		frame.pack ();
 		frame.setLocationRelativeTo (null);
 
-		frame.setVisible (true);
-		Thread.sleep (5000);
-		frame.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { frame.pack (); return frame; });
 	}
 
 	/**

@@ -15,6 +15,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.database.AvailableDatabase;
@@ -147,8 +148,6 @@ public final class TestJoinGameUI extends ClientTestData
 		join.setSessions (sessions);
 	
 		// Display form		
-		join.setVisible (true);
-		Thread.sleep (5000);
-		join.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { join.createFrame (); return join.getFrame (); });
 	}
 }

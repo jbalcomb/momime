@@ -20,6 +20,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.calculations.MiniMapBitmapGenerator;
@@ -180,8 +181,6 @@ public final class TestArmyListUI extends ClientTestData
 		
 		// Display form		
 		army.setModal (false);
-		army.setVisible (true);
-		Thread.sleep (5000);
-		army.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { army.createDialog (); return army.getDialog (); });
 	}
 }

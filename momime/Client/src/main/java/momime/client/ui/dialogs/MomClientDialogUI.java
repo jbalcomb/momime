@@ -48,6 +48,18 @@ public abstract class MomClientDialogUI extends LanguageVariableUIImpl
 	 */
 	public final void setVisible (final boolean v) throws IOException
 	{
+		createDialog ();
+		dialog.setVisible (v);
+	}
+
+	/**
+	 * Creates, lays out and positions the dialog, without displaying it; does nothing if the dialog already exists.
+	 * setVisible calls this, so it only needs calling directly by tests that want to work with the dialog without it appearing on screen.
+	 * 
+	 * @throws IOException If a resource cannot be found
+	 */
+	public final void createDialog () throws IOException
+	{
 		if (dialog == null)
 		{
 			dialog = new JDialog ();
@@ -116,7 +128,6 @@ public abstract class MomClientDialogUI extends LanguageVariableUIImpl
 			if (isModal ())
 				getDialog ().setModalityType (ModalityType.APPLICATION_MODAL);
 		}
-		dialog.setVisible (v);
 	}
 
 	/**

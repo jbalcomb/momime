@@ -4,6 +4,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.List;
 
@@ -21,6 +22,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.language.LanguageChangeMaster;
 import momime.client.language.database.LanguageDatabaseHolder;
@@ -148,7 +150,7 @@ public final class TestLoadGameUI extends ClientTestData
 		sd.setNodeStrength (nodeStrength);
 		sd.setDifficultyLevel (difficultyLevel);
 		sd.setTurnSystem (TurnSystem.ONE_PLAYER_AT_A_TIME);
-		sd.setStartedAt (datatypeFactory.newXMLGregorianCalendar (new GregorianCalendar ()));
+		sd.setStartedAt (datatypeFactory.newXMLGregorianCalendar (new GregorianCalendar (2026, Calendar.JANUARY, 2, 13, 45, 0)));
 		
 		final SavedGameSession savedGame = new SavedGameSession ();
 		savedGame.setSessionDescription (sd);
@@ -156,17 +158,14 @@ public final class TestLoadGameUI extends ClientTestData
 		savedGame.getPlayer ().add (pd2);
 		savedGame.getPlayer ().add (pd3);
 		savedGame.getPlayer ().add (pd4);
-		savedGame.setLatestSavedAt (datatypeFactory.newXMLGregorianCalendar (new GregorianCalendar ()));
+		savedGame.setLatestSavedAt (datatypeFactory.newXMLGregorianCalendar (new GregorianCalendar (2026, Calendar.JANUARY, 2, 13, 45, 0)));
 		savedGame.setLatestSavedGameIdentifier ("99");
 		
 		final List<SavedGameSession> savedGames = new ArrayList<SavedGameSession> ();
 		savedGames.add (savedGame);
 		
 		// Display form		
-		load.setVisible (true);
-		load.setSavedGames (savedGames);
-		Thread.sleep (5000);
-		load.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { load.createFrame (); load.setSavedGames (savedGames); return load.getFrame (); });
 	}
 
 	/**
@@ -181,16 +180,13 @@ public final class TestLoadGameUI extends ClientTestData
 		
 		// Set up some dummy save points
 		final SavedGamePoint savePoint = new SavedGamePoint ();
-		savePoint.setSavedAt (datatypeFactory.newXMLGregorianCalendar (new GregorianCalendar ()));
+		savePoint.setSavedAt (datatypeFactory.newXMLGregorianCalendar (new GregorianCalendar (2026, Calendar.JANUARY, 2, 13, 45, 0)));
 		savePoint.setSavedGameIdentifier ("99");
 		
 		final List<SavedGamePoint> savePoints = new ArrayList<SavedGamePoint> ();
 		savePoints.add (savePoint);
 		
 		// Display form		
-		load.setVisible (true);
-		load.setSavePoints (savePoints);
-		Thread.sleep (5000);
-		load.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { load.createFrame (); load.setSavePoints (savePoints); return load.getFrame (); });
 	}
 }

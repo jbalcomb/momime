@@ -22,6 +22,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.calculations.OverlandMapBitmapGenerator;
@@ -270,9 +271,7 @@ public final class TestOverlandMapUIImpl extends ClientTestData
 		map.regenerateOverlandMapBitmaps ();
 		
 		// Display form		
-		map.setVisible (true);
-		map.updateTurnLabelText ();		// Must do this after .init (), or the label we're updating won't exist yet
-		Thread.sleep (5000);
-		map.setVisible (false);
+		// Must do this after .init (), or the label we're updating won't exist yet
+		UITestSupport.assertLooksRight (() -> { map.createFrame (); map.updateTurnLabelText (); return map.getFrame (); });
 	}
 }

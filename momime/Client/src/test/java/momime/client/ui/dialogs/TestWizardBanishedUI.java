@@ -12,6 +12,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.audio.MomAudioPlayer;
@@ -172,9 +173,7 @@ public final class TestWizardBanishedUI extends ClientTestData
 		
 		// Display form		
 		wizardBanished.setModal (false);
-		wizardBanished.setVisible (true);
-		Thread.sleep (8000);
-		wizardBanished.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { wizardBanished.createDialog (); return wizardBanished.getDialog (); });
 	}
 
 	/**

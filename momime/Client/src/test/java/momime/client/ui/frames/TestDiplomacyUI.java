@@ -25,6 +25,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.graphics.database.GraphicsDatabaseEx;
@@ -225,9 +226,7 @@ public final class TestDiplomacyUI extends ClientTestData
 		
 		// Display form
 		diplomacy.initializeTalkingWizard ();
-		diplomacy.setVisible (true);
-		Thread.sleep (10000);
-		diplomacy.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { diplomacy.createFrame (); return diplomacy.getFrame (); });
 	}
 
 	/**

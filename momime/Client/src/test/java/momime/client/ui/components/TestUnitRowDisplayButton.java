@@ -23,6 +23,7 @@ import com.ndg.utils.swing.ModifiedImageCacheImpl;
 import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 
+import momime.client.ui.UITestSupport;
 import momime.client.MomClient;
 import momime.client.ui.PlayerColourImageGeneratorImpl;
 import momime.common.database.CommonDatabase;
@@ -129,8 +130,6 @@ public final class TestUnitRowDisplayButton
 		frame.pack ();
 		frame.setPreferredSize (frame.getSize ());
 		
-		frame.setVisible (true);
-		Thread.sleep (5000);
-		frame.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { frame.pack (); return frame; });
 	}
 }

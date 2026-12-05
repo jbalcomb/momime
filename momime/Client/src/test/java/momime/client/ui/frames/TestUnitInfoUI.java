@@ -20,6 +20,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.config.MomImeClientConfig;
@@ -201,9 +202,7 @@ public final class TestUnitInfoUI extends ClientTestData
 		frame.setUnitInfoPanel (panel);
 
 		// Display form		
-		frame.setVisible (true);
-		Thread.sleep (5000);
-		frame.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { frame.createFrame (); return frame.getFrame (); });
 	}
 
 	/**
@@ -349,8 +348,6 @@ public final class TestUnitInfoUI extends ClientTestData
 		frame.setUnitInfoPanel (panel);
 
 		// Display form		
-		frame.setVisible (true);
-		Thread.sleep (5000);
-		frame.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { frame.createFrame (); return frame.getFrame (); });
 	}
 }

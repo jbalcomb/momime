@@ -13,6 +13,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.language.LanguageChangeMaster;
@@ -95,9 +96,7 @@ public final class TestCombatEndedUI extends ClientTestData
 
 		// Display form
 		combatEnded.setModal (false);
-		combatEnded.setVisible (true);
-		Thread.sleep (5000);
-		combatEnded.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { combatEnded.createDialog (); return combatEnded.getDialog (); });
 	}
 
 	/**

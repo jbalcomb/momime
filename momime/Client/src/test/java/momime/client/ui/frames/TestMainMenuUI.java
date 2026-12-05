@@ -10,6 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.audio.MomAudioPlayer;
@@ -98,8 +99,6 @@ public final class TestMainMenuUI extends ClientTestData
 		main.setAnim (anim);
 
 		// Display form		
-		main.setVisible (true);
-		Thread.sleep (5000);
-		main.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { main.createFrame (); return main.getFrame (); });
 	}
 }

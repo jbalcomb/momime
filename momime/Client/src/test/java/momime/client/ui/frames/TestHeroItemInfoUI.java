@@ -15,6 +15,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.language.LanguageChangeMaster;
@@ -120,8 +121,6 @@ public final class TestHeroItemInfoUI extends ClientTestData
 		itemInfo.setItem (item);
 		
 		// Display form		
-		itemInfo.setVisible (true);
-		Thread.sleep (5000);
-		itemInfo.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { itemInfo.createFrame (); return itemInfo.getFrame (); });
 	}	
 }

@@ -361,6 +361,15 @@
 					</execution>
 				</executions>
 			</plugin>
+
+			<!-- Golden image tests draw dates and numbers, so fix the language and time zone they're drawn in, whatever machine runs them -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<argLine>-Duser.language=en -Duser.country=GB -Duser.timezone=UTC</argLine>
+				</configuration>
+			</plugin>
 		</plugins>
 		
 		<pluginManagement>

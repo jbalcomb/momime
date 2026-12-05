@@ -22,6 +22,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.graphics.database.GraphicsDatabaseEx;
@@ -217,9 +218,7 @@ public final class TestOverlandEnchantmentsUI extends ClientTestData
 		
 		// Display form
 		ench.setModal (false);
-		ench.setVisible (true);
-		Thread.sleep (10000);
-		ench.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { ench.createDialog (); return ench.getDialog (); });
 	}
 
 	/**

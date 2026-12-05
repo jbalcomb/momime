@@ -17,6 +17,7 @@ import com.ndg.map.coordinates.MapCoordinates3DEx;
 import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.utils.AnimationControllerImpl;
@@ -182,8 +183,6 @@ public final class TestCityViewPanel extends ClientTestData
 		frame.pack ();
 		frame.setLocationRelativeTo (null);
 
-		frame.setVisible (true);
-		Thread.sleep (5000);
-		frame.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { frame.pack (); return frame; });
 	}
 }

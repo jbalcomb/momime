@@ -25,6 +25,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.language.LanguageChangeMaster;
@@ -331,7 +332,7 @@ public final class TestOverlandMapRightHandPanel extends ClientTestData
 		frame.setDefaultCloseOperation (WindowConstants.DISPOSE_ON_CLOSE);
 		frame.setContentPane (panel.getPanel ());
 		frame.pack ();
-		frame.setLocationRelativeTo (null);
+		frame.setLocation (-10000, -10000);		// Far off screen, since the test only looks at what it would draw
 		frame.setVisible (true);
 
 		// Have to do this after the frame is displayed
@@ -355,7 +356,7 @@ public final class TestOverlandMapRightHandPanel extends ClientTestData
 		panel.panel.setTop (OverlandMapRightHandPanelTop.UNITS);
 		panel.panel.setBottom (OverlandMapRightHandPanelBottom.SPECIAL_ORDERS);
 		
-		Thread.sleep (5000);
+		UITestSupport.assertLooksRight (() -> panel.frame);
 		panel.frame.setVisible (false);
 	}
 
@@ -370,7 +371,7 @@ public final class TestOverlandMapRightHandPanel extends ClientTestData
 		panel.panel.setTop (OverlandMapRightHandPanelTop.SURVEYOR);
 		panel.panel.setBottom (OverlandMapRightHandPanelBottom.CANCEL);
 		
-		Thread.sleep (5000);
+		UITestSupport.assertLooksRight (() -> panel.frame);
 		panel.frame.setVisible (false);
 	}
 
@@ -391,7 +392,7 @@ public final class TestOverlandMapRightHandPanel extends ClientTestData
 		panel.panel.setTop (OverlandMapRightHandPanelTop.SURVEYOR);
 		panel.panel.setBottom (OverlandMapRightHandPanelBottom.CANCEL);
 		
-		Thread.sleep (5000);
+		UITestSupport.assertLooksRight (() -> panel.frame);
 		panel.frame.setVisible (false);
 	}
 
@@ -411,7 +412,7 @@ public final class TestOverlandMapRightHandPanel extends ClientTestData
 		
 		panel.panel.setTargetSpell (ntm);
 
-		Thread.sleep (5000);
+		UITestSupport.assertLooksRight (() -> panel.frame);
 		panel.frame.setVisible (false);
 	}
 
@@ -426,7 +427,7 @@ public final class TestOverlandMapRightHandPanel extends ClientTestData
 		panel.panel.setTop (OverlandMapRightHandPanelTop.ECONOMY);
 		panel.panel.setBottom (OverlandMapRightHandPanelBottom.NEXT_TURN_BUTTON);
 		
-		Thread.sleep (5000);
+		UITestSupport.assertLooksRight (() -> panel.frame);
 		panel.frame.setVisible (false);
 	}
 
@@ -441,7 +442,7 @@ public final class TestOverlandMapRightHandPanel extends ClientTestData
 		panel.panel.setTop (OverlandMapRightHandPanelTop.ECONOMY);
 		panel.panel.setBottom (OverlandMapRightHandPanelBottom.PLAYER);
 
-		Thread.sleep (5000);
+		UITestSupport.assertLooksRight (() -> panel.frame);
 		panel.frame.setVisible (false);
 	}
 
@@ -460,7 +461,7 @@ public final class TestOverlandMapRightHandPanel extends ClientTestData
 		panel.panel.getClient ().getGeneralPublicKnowledge ().setTurnPhase (TurnPhase.ALLOCATING_MOVES);
 		panel.panel.turnSystemOrCurrentPlayerChanged ();
 
-		Thread.sleep (5000);
+		UITestSupport.assertLooksRight (() -> panel.frame);
 		panel.frame.setVisible (false);
 	}
 

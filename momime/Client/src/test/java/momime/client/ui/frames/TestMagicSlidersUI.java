@@ -20,6 +20,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.language.LanguageChangeMaster;
@@ -250,8 +251,6 @@ public final class TestMagicSlidersUI extends ClientTestData
 		sliders.setMagicSlidersLayout (layout);
 
 		// Display form		
-		sliders.setVisible (true);
-		Thread.sleep (5000);
-		sliders.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { sliders.createFrame (); return sliders.getFrame (); });
 	}
 }

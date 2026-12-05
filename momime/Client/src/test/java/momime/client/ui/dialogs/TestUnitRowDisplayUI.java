@@ -22,6 +22,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.language.LanguageChangeMaster;
@@ -244,8 +245,6 @@ public final class TestUnitRowDisplayUI extends ClientTestData
 		
 		// Display form
 		display.setModal (false);
-		display.setVisible (true);
-		Thread.sleep (5000);
-		display.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { display.createDialog (); return display.getDialog (); });
 	}
 }

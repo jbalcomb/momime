@@ -13,6 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.language.LanguageChangeMaster;
 import momime.client.language.database.LanguageDatabaseHolder;
@@ -94,8 +95,6 @@ public final class TestConnectToServerUI extends ClientTestData
 		connect.setLargeFont (CreateFontsForTests.getLargeFont ());
 	
 		// Display form		
-		connect.setVisible (true);
-		Thread.sleep (5000);
-		connect.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { connect.createFrame (); return connect.getFrame (); });
 	}
 }

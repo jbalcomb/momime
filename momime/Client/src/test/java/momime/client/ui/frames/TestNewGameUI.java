@@ -17,12 +17,12 @@ import com.ndg.multiplayer.session.MultiplayerSessionUtils;
 import com.ndg.multiplayer.session.PlayerPublicDetails;
 import com.ndg.multiplayer.sessionbase.PlayerDescription;
 import com.ndg.multiplayer.sessionbase.PlayerType;
-import com.ndg.utils.random.RandomUtilsImpl;
 import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
 import jakarta.xml.bind.Unmarshaller;
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.database.AvailableDatabase;
@@ -266,7 +266,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -290,10 +290,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.showNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.showNewGamePanel (); return game.getFrame (); });
 	}
 
 	/**
@@ -423,7 +420,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -447,11 +444,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.customizeMapSize.setSelected (true);
-		game.showNextNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.customizeMapSize.setSelected (true); game.showNextNewGamePanel (); return game.getFrame (); });
 	}
 	
 	/**
@@ -577,7 +570,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -601,11 +594,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.customizeLandProportion.setSelected (true);
-		game.showNextNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.customizeLandProportion.setSelected (true); game.showNextNewGamePanel (); return game.getFrame (); });
 	}
 	
 	/**
@@ -720,7 +709,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -744,11 +733,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.customizeNodes.setSelected (true);
-		game.showNextNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.customizeNodes.setSelected (true); game.showNextNewGamePanel (); return game.getFrame (); });
 	}
 	
 	/**
@@ -877,7 +862,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -901,11 +886,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.customizeDifficulty.setSelected (true);
-		game.showNextNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.customizeDifficulty.setSelected (true); game.showNextNewGamePanel (); return game.getFrame (); });
 	}
 	
 	/**
@@ -1024,7 +1005,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -1048,12 +1029,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.customizeDifficulty.setSelected (true);
-		game.showNextNewGamePanel ();
-		game.showNextNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.customizeDifficulty.setSelected (true); game.showNextNewGamePanel (); game.showNextNewGamePanel (); return game.getFrame (); });
 	}
 	
 	/**
@@ -1167,7 +1143,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -1191,13 +1167,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.customizeDifficulty.setSelected (true);
-		game.showNextNewGamePanel ();
-		game.showNextNewGamePanel ();
-		game.showNextNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.customizeDifficulty.setSelected (true); game.showNextNewGamePanel (); game.showNextNewGamePanel (); game.showNextNewGamePanel (); return game.getFrame (); });
 	}
 
 	/**
@@ -1308,7 +1278,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -1332,14 +1302,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.customizeDifficulty.setSelected (true);
-		game.showNextNewGamePanel ();
-		game.showNextNewGamePanel ();
-		game.showNextNewGamePanel ();
-		game.showNextNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.customizeDifficulty.setSelected (true); game.showNextNewGamePanel (); game.showNextNewGamePanel (); game.showNextNewGamePanel (); game.showNextNewGamePanel (); return game.getFrame (); });
 	}
 
 	/**
@@ -1453,7 +1416,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -1477,11 +1440,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.customizeFogOfWar.setSelected (true);
-		game.showNextNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.customizeFogOfWar.setSelected (true); game.showNextNewGamePanel (); return game.getFrame (); });
 	}
 	
 	/**
@@ -1596,7 +1555,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -1620,11 +1579,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.customizeUnits.setSelected (true);
-		game.showNextNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.customizeUnits.setSelected (true); game.showNextNewGamePanel (); return game.getFrame (); });
 	}
 	
 	/**
@@ -1749,7 +1704,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -1773,11 +1728,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.customizeSpells.setSelected (true);
-		game.showNextNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.customizeSpells.setSelected (true); game.showNextNewGamePanel (); return game.getFrame (); });
 	}
 	
 	/**
@@ -1888,7 +1839,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -1912,11 +1863,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.customizeHeroItems.setSelected (true);
-		game.showNextNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.customizeHeroItems.setSelected (true); game.showNextNewGamePanel (); return game.getFrame (); });
 	}
 	
 	/**
@@ -2024,7 +1971,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -2048,11 +1995,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.changeDebugOptionsAction.actionPerformed (null);
-		game.showNextNewGamePanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.changeDebugOptionsAction.actionPerformed (null); game.showNextNewGamePanel (); return game.getFrame (); });
 	}	
 	
 	/**
@@ -2276,7 +2219,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setClient (client);
 		game.setPlayerKnowledgeUtils (playerKnowledgeUtils);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -2300,10 +2243,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.afterJoinedSession ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.afterJoinedSession (); return game.getFrame (); });
 	}
 
 	/**
@@ -2507,7 +2447,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setClient (client);
 		game.setPlayerKnowledgeUtils (playerKnowledgeUtils);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -2531,11 +2471,8 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.afterJoinedSession ();		// Need this too to create the wizard buttons
-		game.showPortraitPanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		// Need this too to create the wizard buttons
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.afterJoinedSession (); game.showPortraitPanel (); return game.getFrame (); });
 	}
 
 	/**
@@ -2647,7 +2584,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setClient (client);
 		game.setMultiplayerSessionUtils (multiplayerSessionUtils);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -2671,10 +2608,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.showCustomFlagColourPanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.showCustomFlagColourPanel (); return game.getFrame (); });
 	}
 	
 	/**
@@ -2891,7 +2825,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setClient (client);
 		game.setPlayerKnowledgeUtils (playerKnowledgeUtils);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -2915,11 +2849,8 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.afterJoinedSession ();		// Need this too to create the retort buttons and bookshelves
-		game.showCustomPicksPanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		// Need this too to create the retort buttons and bookshelves
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.afterJoinedSession (); game.showCustomPicksPanel (); return game.getFrame (); });
 	}
 	
 	/**
@@ -3061,7 +2992,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLanguageChangeMaster (langMaster);
 		game.setClient (client);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -3097,10 +3028,7 @@ public final class TestNewGameUI extends ClientTestData
 		}
 		
 		// Display form
-		game.setVisible (true);
-		game.showInitialSpellsPanel ("MB01", spellRanks);
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.showInitialSpellsPanel ("MB01", spellRanks); return game.getFrame (); });
 	}
 
 	/**
@@ -3335,7 +3263,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setPlayerKnowledgeUtils (playerKnowledgeUtils);
 		game.setKnownWizardUtils (knownWizardUtils);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -3359,11 +3287,8 @@ public final class TestNewGameUI extends ClientTestData
 		game.setLargeFont (CreateFontsForTests.getLargeFont ());
 		
 		// Display form
-		game.setVisible (true);
-		game.afterJoinedSession ();		// Need this too to create the race buttons
-		game.showRacePanel ();;
-		Thread.sleep (5000);
-		game.setVisible (false);
+		// Need this too to create the race buttons
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.afterJoinedSession (); game.showRacePanel (); return game.getFrame (); });
 	}
 
 	/**
@@ -3474,7 +3399,7 @@ public final class TestNewGameUI extends ClientTestData
 		game.setClient (client);
 		game.setWizardClientUtils (wizardClientUtils);
 		game.setPlayerPickUtils (new PlayerPickUtilsImpl ());
-		game.setRandomUtils (new RandomUtilsImpl ());
+		game.setRandomUtils (UITestSupport.fixedRandom ());
 		game.setTextUtils (new TextUtilsImpl ());
 		game.setNewGameLayoutMain (mainLayout);
 		game.setNewGameLayoutNew (newLayout);
@@ -3500,9 +3425,6 @@ public final class TestNewGameUI extends ClientTestData
 		// Set up some dummy players
 
 		// Display form
-		game.setVisible (true);
-		game.showWaitPanel ();
-		Thread.sleep (5000);
-		game.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { game.createFrame (); game.showWaitPanel (); return game.getFrame (); });
 	}
 }

@@ -18,6 +18,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.language.LanguageChangeMaster;
@@ -190,8 +191,6 @@ public final class TestMiniCityViewUI extends ClientTestData
 	
 		// Display form
 		cityView.setModal (false);
-		cityView.setVisible (true);
-		Thread.sleep (5000);
-		cityView.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { cityView.createDialog (); return cityView.getDialog (); });
 	}
 }

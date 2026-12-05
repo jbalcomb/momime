@@ -18,6 +18,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.language.LanguageChangeMaster;
@@ -156,10 +157,8 @@ public final class TestHistoryUI extends ClientTestData
 		history.setSmallFont (CreateFontsForTests.getSmallFont ());
 		
 		// Display form		
-		history.setVisible (true);
-		history.updateTurnLabelText ();		// Must do this after .init (), or the label we're updating won't exist yet
-		Thread.sleep (5000);
-		history.setVisible (false);
+		// Must do this after .init (), or the label we're updating won't exist yet
+		UITestSupport.assertLooksRight (() -> { history.createFrame (); history.updateTurnLabelText (); return history.getFrame (); });
 	}
 
 	/**
@@ -275,10 +274,8 @@ public final class TestHistoryUI extends ClientTestData
 		history.setSmallFont (CreateFontsForTests.getSmallFont ());
 		
 		// Display form		
-		history.setVisible (true);
-		history.updateTurnLabelText ();		// Must do this after .init (), or the label we're updating won't exist yet
-		Thread.sleep (5000);
-		history.setVisible (false);
+		// Must do this after .init (), or the label we're updating won't exist yet
+		UITestSupport.assertLooksRight (() -> { history.createFrame (); history.updateTurnLabelText (); return history.getFrame (); });
 	}
 
 	/**
@@ -394,10 +391,8 @@ public final class TestHistoryUI extends ClientTestData
 		history.setSmallFont (CreateFontsForTests.getSmallFont ());
 		
 		// Display form		
-		history.setVisible (true);
-		history.updateTurnLabelText ();		// Must do this after .init (), or the label we're updating won't exist yet
-		Thread.sleep (5000);
-		history.setVisible (false);
+		// Must do this after .init (), or the label we're updating won't exist yet
+		UITestSupport.assertLooksRight (() -> { history.createFrame (); history.updateTurnLabelText (); return history.getFrame (); });
 	}
 
 	/**
@@ -513,9 +508,7 @@ public final class TestHistoryUI extends ClientTestData
 		history.setSmallFont (CreateFontsForTests.getSmallFont ());
 		
 		// Display form		
-		history.setVisible (true);
-		history.updateTurnLabelText ();		// Must do this after .init (), or the label we're updating won't exist yet
-		Thread.sleep (5000);
-		history.setVisible (false);
+		// Must do this after .init (), or the label we're updating won't exist yet
+		UITestSupport.assertLooksRight (() -> { history.createFrame (); history.updateTurnLabelText (); return history.getFrame (); });
 	}
 }

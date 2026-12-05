@@ -19,6 +19,7 @@ import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
 
+import momime.client.ui.UITestSupport;
 import momime.client.ClientTestData;
 import momime.client.MomClient;
 import momime.client.calculations.ClientCityCalculations;
@@ -333,8 +334,6 @@ public final class TestCitiesListUI extends ClientTestData
 		cities.setTextUtils (new TextUtilsImpl ());
 		
 		// Display form		
-		cities.setVisible (true);
-		Thread.sleep (5000);
-		cities.setVisible (false);
+		UITestSupport.assertLooksRight (() -> { cities.createFrame (); return cities.getFrame (); });
 	}
 }
