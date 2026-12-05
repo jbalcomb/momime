@@ -83,6 +83,18 @@ public abstract class MomClientFrameUI extends LanguageVariableUIImpl
 	 */
 	public final void setVisible (final boolean v) throws IOException
 	{
+		createFrame ();
+		frame.setVisible (v);
+	}
+
+	/**
+	 * Creates, lays out and positions the frame, without displaying it; does nothing if the frame already exists.
+	 * setVisible calls this, so it only needs calling directly by tests that want to work with the frame without it appearing on screen.
+	 * 
+	 * @throws IOException If a resource cannot be found
+	 */
+	public final void createFrame () throws IOException
+	{
 		if (frame == null)
 		{
 			frame = new JFrame ();
@@ -220,7 +232,6 @@ public abstract class MomClientFrameUI extends LanguageVariableUIImpl
 				});
 			}
 		}
-		frame.setVisible (v);
 	}
 	
 	/**

@@ -1,18 +1,30 @@
 package momime.client.ui.frames;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.awt.GraphicsEnvironment;
+import java.awt.Point;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import javax.swing.JFrame;
+
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
+import com.ndg.multiplayer.session.MultiplayerSessionUtils;
+import com.ndg.multiplayer.session.PlayerPublicDetails;
 import com.ndg.utils.swing.NdgUIUtils;
 import com.ndg.utils.swing.NdgUIUtilsImpl;
 import com.ndg.utils.swing.layoutmanagers.xmllayout.XmlLayoutContainerEx;
@@ -27,6 +39,7 @@ import momime.client.language.LanguageChangeMaster;
 import momime.client.language.database.LanguageDatabaseHolder;
 import momime.client.language.database.MomLanguagesEx;
 import momime.client.languages.database.SpellBookScreen;
+import momime.client.ui.UITestSupport;
 import momime.client.ui.fonts.CreateFontsForTests;
 import momime.client.utils.SpellBookPage;
 import momime.client.utils.SpellClientUtils;
@@ -52,17 +65,44 @@ import momime.common.utils.SpellCastType;
 import momime.common.utils.SpellUtils;
 
 /**
- * Tests the SpellBookNewUI class
+ * Tests the SpellBookNewUI class, without displaying it: what it looks like at different UI scales, compared against approved
+ * golden images, and that clicking on what's drawn does what it should.
+ *
+ * The mocks are lenient because each test only uses some of them.
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 public final class TestSpellBookNewUI extends ClientTestData
 {
+	/** Golden image the click points below were taken from */
+	private final static String CLICK_POINTS_GOLDEN = "SpellBookNewUI-1.0x";
+
+	/** Where the name "Unicorns" is drawn, in the window's coordinates, from the golden image */
+	private final static Point UNICORNS_NAME = new Point (45, 287);
+
+	/** Where the first line of the Unicorns description is drawn, from the golden image */
+	private final static Point UNICORNS_DESCRIPTION = new Point (100, 302);
+
+	/** Where the bookmark tab for the research section is drawn, from the golden image */
+	private final static Point RESEARCH_BOOKMARK = new Point (493, 452);
+
+	/** Where the turned-up corner of the right page is drawn, from the golden image */
+	private final static Point RIGHT_PAGE_CORNER = new Point (520, 150);
+
+	/** Where the red tab that closes the book is drawn, from the golden image */
+	private final static Point CLOSE_TAB = new Point (503, 490);
+
+	/** Help screen, to check which spell's help was asked for */
+	private HelpUI helpUI;
+
+	/** Our player, as the help screen needs it */
+	private PlayerPublicDetails ourPlayer;
+
 	/**
-	 * Tests the SpellBookNewUI form
+	 * @return Spellbook with three sections, laid out but not displayed
 	 * @throws Exception If there is a problem
 	 */
-	@Test
-	public final void testSpellBookNewUI () throws Exception
+	private final SpellBookNewUI createSpellBook () throws Exception
 	{
 		// Set look and feel
 		final NdgUIUtils utils = new NdgUIUtilsImpl ();
@@ -85,7 +125,7 @@ public final class TestSpellBookNewUI extends ClientTestData
 			section.setTopperImageFile ((sectionNumber == 2) ? "/momime.client.graphics/ui/spellBook/tab-purple.png" : "/momime.client.graphics/ui/spellBook/tab-brown.png");
 			
 			if (sectionNumber > 2)
-				lenient ().when (db.findSpellBookSection (section.getSpellBookSectionID (), "SpellBookUI")).thenReturn (section);
+				when (db.findSpellBookSection (section.getSpellBookSectionID (), "SpellBookUI")).thenReturn (section);
 			else
 				when (db.findSpellBookSection (section.getSpellBookSectionID (), "SpellBookUI")).thenReturn (section);
 			
@@ -181,7 +221,7 @@ public final class TestSpellBookNewUI extends ClientTestData
 		researchStatus.setRemainingResearchCost (59000);
 		researchStatus.setStatus (SpellResearchStatusID.RESEARCHABLE_NOW);
 		researchStatus.setSpellID ("SP213");
-		lenient ().when (spellUtils.findSpellResearchStatus (priv.getSpellResearchStatus (), "SP213")).thenReturn (researchStatus);
+		when (spellUtils.findSpellResearchStatus (priv.getSpellResearchStatus (), "SP213")).thenReturn (researchStatus);
 		
 		// Mock which sections and spells are on which pages
 		final SpellBookPage summoningPage = new SpellBookPage ();
@@ -248,9 +288,107 @@ public final class TestSpellBookNewUI extends ClientTestData
 		book.setSoundPlayer (mock (MomAudioPlayer.class));
 		book.setCastType (SpellCastType.OVERLAND);
 
-		// Display form		
-		book.setVisible (true);
-		Thread.sleep (5000);
-		book.setVisible (false);
-	}	
+
+		// Right clicking a spell shows help about it
+		helpUI = mock (HelpUI.class);
+		ourPlayer = new PlayerPublicDetails (null, null, null);
+		final MultiplayerSessionUtils multiplayerSessionUtils = mock (MultiplayerSessionUtils.class);
+		when (multiplayerSessionUtils.findPlayerWithID (client.getPlayers (), 2, "clickSpell")).thenReturn (ourPlayer);
+		book.setHelpUI (helpUI);
+		book.setMultiplayerSessionUtils (multiplayerSessionUtils);
+
+		// Lay out the window, without displaying it
+		UITestSupport.onSwingThread (() -> book.createFrame ());
+		return book;
+	}
+
+	/**
+	 * Checks how the spellbook looks at 1x, and at the 1.5x and 2x UI scales the client picks for common screens
+	 * @throws Exception If there is a problem
+	 */
+	@Test
+	public final void testAppearance () throws Exception
+	{
+		final SpellBookNewUI book = createSpellBook ();
+		for (final double scale : new double [] {1, 1.5, 2})
+			UITestSupport.assertMatchesGolden (UITestSupport.renderWhenStill (book.getFrame (), scale), "SpellBookNewUI-" + scale + "x");
+	}
+
+	/**
+	 * Right clicking on a spell's name shows help about that spell
+	 * @throws Exception If there is a problem
+	 */
+	@Test
+	public final void testRightClickSpellName () throws Exception
+	{
+		final SpellBookNewUI book = createSpellBook ();
+		UITestSupport.assertLooksLikeGolden (book.getFrame (), CLICK_POINTS_GOLDEN);
+		UITestSupport.click (book.getFrame (), UNICORNS_NAME.x, UNICORNS_NAME.y, MouseEvent.BUTTON3);
+
+		verify (helpUI).showSpellID ("SP136", ourPlayer);
+	}
+
+	/**
+	 * Right clicking on a spell's description also shows help about that spell
+	 * @throws Exception If there is a problem
+	 */
+	@Test
+	public final void testRightClickSpellDescription () throws Exception
+	{
+		final SpellBookNewUI book = createSpellBook ();
+		UITestSupport.assertLooksLikeGolden (book.getFrame (), CLICK_POINTS_GOLDEN);
+		UITestSupport.click (book.getFrame (), UNICORNS_DESCRIPTION.x, UNICORNS_DESCRIPTION.y, MouseEvent.BUTTON3);
+
+		verify (helpUI).showSpellID ("SP136", ourPlayer);
+	}
+
+	/**
+	 * Clicking a section's bookmark turns to that section
+	 * @throws Exception If there is a problem
+	 */
+	@Test
+	public final void testBookmark () throws Exception
+	{
+		final SpellBookNewUI book = createSpellBook ();
+		UITestSupport.assertLooksLikeGolden (book.getFrame (), CLICK_POINTS_GOLDEN);
+		UITestSupport.click (book.getFrame (), RESEARCH_BOOKMARK.x, RESEARCH_BOOKMARK.y, MouseEvent.BUTTON1);
+		UITestSupport.assertMatchesGolden (UITestSupport.renderWhenStill (book.getFrame (), 1), "SpellBookNewUI-afterBookmark");
+	}
+
+	/**
+	 * Clicking the turned-up corner of the right page turns the page
+	 * @throws Exception If there is a problem
+	 */
+	@Test
+	public final void testPageCorner () throws Exception
+	{
+		final SpellBookNewUI book = createSpellBook ();
+		UITestSupport.assertLooksLikeGolden (book.getFrame (), CLICK_POINTS_GOLDEN);
+		UITestSupport.click (book.getFrame (), RIGHT_PAGE_CORNER.x, RIGHT_PAGE_CORNER.y, MouseEvent.BUTTON1);
+		UITestSupport.assertMatchesGolden (UITestSupport.renderWhenStill (book.getFrame (), 1), "SpellBookNewUI-afterPageCorner");
+	}
+
+	/**
+	 * Clicking the red tab closes the book.  This is the one test that has to display the window, since otherwise there is
+	 * nothing to close, so it puts it far off screen.
+	 * @throws Exception If there is a problem
+	 */
+	@Test
+	public final void testCloseTab () throws Exception
+	{
+		Assumptions.assumeFalse (GraphicsEnvironment.isHeadless (), "Needs a display, even a virtual one");
+
+		final SpellBookNewUI book = createSpellBook ();
+		final JFrame frame = book.getFrame ();
+		UITestSupport.onSwingThread (() ->
+		{
+			frame.setLocation (-10000, -10000);
+			book.setVisible (true);
+		});
+		assertTrue (frame.isVisible ());
+		UITestSupport.assertLooksLikeGolden (frame, CLICK_POINTS_GOLDEN);
+
+		UITestSupport.click (frame, CLOSE_TAB.x, CLOSE_TAB.y, MouseEvent.BUTTON1);
+		assertFalse (frame.isVisible ());
+	}
 }
