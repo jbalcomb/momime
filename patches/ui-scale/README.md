@@ -72,13 +72,18 @@ players can still pick, e.g. `set MOMIME_UI_SCALE=1`.
 
 `TestMomClientUiScale.testChooseScale` covers the table above, the 1x minimum, and the exact 2x boundary.
 
-In the real client, on virtual screens, using a Java agent to find components and the AWT Robot to click them:
+In the real client, on virtual screens, using a Java agent (Linux) or the client's own click log (Windows) to find
+components and the AWT Robot to click them. The Windows runs are the Windows build with its bundled Java 25, under
+Wine. "Before" is our rc2, with the forced 2x and the scaling layer.
 
-| Screen | Scale chosen | Spell name (right-click opens help) | Bookmark | Page corner | Close tab |
-|---|---|---|---|---|---|
-| 1366x720 | 1 | works | works | works | works |
-| 2560x1392 | 2 (restarted) | works | works | works | works |
+| Build | Screen | Scale | Spell name (right-click opens help) | Bookmark | Page corner | Close tab |
+|---|---|---|---|---|---|---|
+| Before, Linux | 1920x1032 | 2 forced, book shrunk 0.948 | nothing | nothing | nothing | nothing |
+| Before, Linux | 1366x720 | 2 forced, book shrunk 0.637 | nothing | nothing | nothing | nothing |
+| Before, Windows | 1920x1032 | 2 forced, book shrunk 0.948 | nothing | nothing | nothing | nothing |
+| After, Linux | 1366x720 | 1 | works | works | works | works |
+| After, Linux | 2560x1392 | 2 (restarted) | works | works | works | works |
+| After, Windows | 1920x1032 | 1.5 (restarted) | works | works | works | works |
 
-**Not tested: fractional scales on Windows.** Our test machine only has 32-bit Wine, and Java 25 is 64-bit only.
-Java on Windows has supported fractional scales since Java 9, and players with 125% or 150% Windows scaling already
-run the client at those scales today, so we expect it to work, but it needs checking on a real Windows machine.
+In every "before" run, right-clicking the description text under the spell name did open help, which is exactly the
+"about a centimetre below the name" the players described.
