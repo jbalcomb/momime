@@ -2459,6 +2459,16 @@ e.g. we can have negative Gold per turn as long as the accumulated amount stays 
 					</xsd:appinfo>
 				</xsd:annotation>
 			</xsd:element>
+			<xsd:element minOccurs="0" maxOccurs="1" name="attacksCountAsMagicRealmID" type="momimecommon:pickID" nxe:label="Melee attacks count as from magic realm" nxe:gridwidth="300" nxe:showmaincolumn="false">
+				<xsd:annotation>
+					<xsd:documentation>For unit types that aren't a magic realm themselves, which magic realm their melee attacks count as, e.g. Undead units' attacks count as Death.
+Units whose type is a magic realm (e.g. Death creatures) don't need this, since their melee attacks count as that realm anyway.
+Only matters for bonuses with alsoVersusMeleeFromMagicRealm, such as Bless.</xsd:documentation>
+					<xsd:appinfo>
+						<nxe:showreferencedfield>pickDescriptionSingular</nxe:showreferencedfield>
+					</xsd:appinfo>
+				</xsd:annotation>
+			</xsd:element>
 			<xsd:element minOccurs="0" maxOccurs="1" name="pickInitialSkill" type="momimecommon:pickInitialSkill" nxe:label="Initial Skill" nxe:gridwidth="70" />
 			<xsd:element minOccurs="0" maxOccurs="1" name="dynamicSkillBonus" type="momimecommon:pickInitialSkill" nxe:label="Dynamic Skill +" nxe:gridwidth="100" />
 			<xsd:element minOccurs="0" maxOccurs="1" name="dynamicFameBonus" type="momimecommon:fame" nxe:label="Dynamic Fame +" nxe:gridwidth="100" />
@@ -3160,6 +3170,13 @@ In that case, the restriction is put here, with multiple addsToSkill records if 
 					<xsd:appinfo>
 						<nxe:showreferencedfield>pickDescriptionSingular</nxe:showreferencedfield>
 					</xsd:appinfo>
+				</xsd:annotation>
+			</xsd:element>
+			<xsd:element minOccurs="0" maxOccurs="1" name="alsoVersusMeleeFromMagicRealm" type="xsd:boolean" nxe:label="Also applies vs melee from units of that realm?" nxe:showmaincolumn="false">
+				<xsd:annotation>
+        			<xsd:documentation>Melee attacks normally count as having no magic realm, so bonuses with onlyVersusAttacksFromMagicRealmID don't apply against them.
+Setting this to true makes the bonus also apply against melee attacks from units of that realm (see pick.attacksCountAsMagicRealmID for Undead and Chaos Channeled units).
+In the original MoM 1.31 this is true for Bless, but not Righteousness, Resist Elements or Elemental Armour.</xsd:documentation>
 				</xsd:annotation>
 			</xsd:element>
 			<xsd:element minOccurs="0" maxOccurs="1" name="onlyInCombat" type="xsd:boolean" nxe:label="Only applies in combat?" nxe:showmaincolumn="false">

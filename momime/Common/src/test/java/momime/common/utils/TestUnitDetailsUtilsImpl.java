@@ -1296,6 +1296,80 @@ public final class TestUnitDetailsUtilsImpl
 	}
 
 	/**
+	 * Tests the addSkillBonus method against a melee attack from a unit of the right magic realm, for a bonus that isn't marked as applying
+	 * against melee attacks (like Righteousness vs Ghouls)
+	 * @throws Exception If there is a problem
+	 */
+	@Test
+	public final void testAddSkillBonus_OnlyVersusSpecificMagicRealm_MeleeNotApplies () throws Exception
+	{
+		// Unit we are calculating stats for
+		final MinimalUnitDetails mu = mock (MinimalUnitDetails.class);
+		
+		// Details about skill bonus to add
+		final AddsToSkill addsToSkill = new AddsToSkill ();
+		addsToSkill.setAddsToSkillID ("US001");
+		addsToSkill.setAddsToSkillValue (2);
+		addsToSkill.setAddsToSkillValueType (AddsToSkillValueType.ADD_FIXED);
+		addsToSkill.setOnlyVersusAttacksFromMagicRealmID ("MB02");
+		
+		// Existing skill breakdown
+		final Map<String, UnitSkillValueBreakdown> modifiedSkillValues = new HashMap<String, UnitSkillValueBreakdown> ();
+		
+		final UnitSkillValueBreakdown breakdown = new UnitSkillValueBreakdown (null);
+		modifiedSkillValues.put ("US001", breakdown);
+		
+		// Set up object to test
+		final UnitDetailsUtilsImpl utils = new UnitDetailsUtilsImpl ();
+		
+		// Run method
+		assertEquals (AddSkillBonusResult.WRONG_ATTACK_MAGIC_REALM, utils.addSkillBonus (mu, null, addsToSkill, null, modifiedSkillValues, null,
+			CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "MB02", null));
+		
+		// Check results
+		assertEquals (0, breakdown.getComponents ().size ());
+	}
+
+	/**
+	 * Tests the addSkillBonus method against a melee attack from a unit of the right magic realm, for a bonus that is marked as applying
+	 * against melee attacks (like Bless vs Ghouls)
+	 * @throws Exception If there is a problem
+	 */
+	@Test
+	public final void testAddSkillBonus_OnlyVersusSpecificMagicRealm_MeleeApplies () throws Exception
+	{
+		// Unit we are calculating stats for
+		final MinimalUnitDetails mu = mock (MinimalUnitDetails.class);
+		
+		// Details about skill bonus to add
+		final AddsToSkill addsToSkill = new AddsToSkill ();
+		addsToSkill.setAddsToSkillID ("US001");
+		addsToSkill.setAddsToSkillValue (3);
+		addsToSkill.setAddsToSkillValueType (AddsToSkillValueType.ADD_FIXED);
+		addsToSkill.setOnlyVersusAttacksFromMagicRealmID ("MB02");
+		addsToSkill.setAlsoVersusMeleeFromMagicRealm (true);
+		
+		// Existing skill breakdown
+		final Map<String, UnitSkillValueBreakdown> modifiedSkillValues = new HashMap<String, UnitSkillValueBreakdown> ();
+		
+		final UnitSkillValueBreakdown breakdown = new UnitSkillValueBreakdown (null);
+		modifiedSkillValues.put ("US001", breakdown);
+		
+		// Set up object to test
+		final UnitDetailsUtilsImpl utils = new UnitDetailsUtilsImpl ();
+		
+		// Run method - applies vs Death melee, but not vs melee from a normal unit
+		assertEquals (AddSkillBonusResult.APPLIES, utils.addSkillBonus (mu, null, addsToSkill, null, modifiedSkillValues, null,
+			CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "MB02", null));
+		assertEquals (AddSkillBonusResult.WRONG_ATTACK_MAGIC_REALM, utils.addSkillBonus (mu, null, addsToSkill, null, modifiedSkillValues, null,
+			CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "LTN", null));
+		
+		// Check results
+		assertEquals (1, breakdown.getComponents ().size ());
+		assertEquals (3, breakdown.getComponents ().get (UnitSkillComponent.SPELL_EFFECTS));
+	}
+
+	/**
 	 * Tests the addSkillBonus method when the bonus only applies to creates of a particular magic realm (nothing to do with the magic realm of the attack)
 	 * and it does match
 	 * @throws Exception If there is a problem

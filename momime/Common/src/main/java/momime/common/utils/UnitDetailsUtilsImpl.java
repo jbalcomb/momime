@@ -240,7 +240,11 @@ public final class UnitDetailsUtilsImpl implements UnitDetailsUtils
 				else if ((addsToSkill.getOnlyVersusAttacksFromSkillID () != null) && (!onlyVersusAttacksFromSkillIDCheckPasses))
 					result = AddSkillBonusResult.WRONG_ATTACK_SKILL;
 
-				else if ((addsToSkill.getOnlyVersusAttacksFromMagicRealmID () != null) && (!addsToSkill.getOnlyVersusAttacksFromMagicRealmID ().equals (attackFromMagicRealmID)))
+				else if ((addsToSkill.getOnlyVersusAttacksFromMagicRealmID () != null) && ((!addsToSkill.getOnlyVersusAttacksFromMagicRealmID ().equals (attackFromMagicRealmID)) ||
+					
+					// Melee attacks only count as being from the attacker's magic realm for bonuses that say so, like Bless
+					((CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK.equals (attackFromSkillID)) &&
+						((addsToSkill.isAlsoVersusMeleeFromMagicRealm () == null) || (!addsToSkill.isAlsoVersusMeleeFromMagicRealm ())))))
 					result = AddSkillBonusResult.WRONG_ATTACK_MAGIC_REALM;
 				
 				else
@@ -431,7 +435,11 @@ public final class UnitDetailsUtilsImpl implements UnitDetailsUtils
 				else if ((addsToSkill.getOnlyVersusAttacksFromSkillID () != null) && (!onlyVersusAttacksFromSkillIDCheckPasses))
 					result = AddSkillBonusResult.WRONG_ATTACK_SKILL;
 
-				else if ((addsToSkill.getOnlyVersusAttacksFromMagicRealmID () != null) && (!addsToSkill.getOnlyVersusAttacksFromMagicRealmID ().equals (attackFromMagicRealmID)))
+				else if ((addsToSkill.getOnlyVersusAttacksFromMagicRealmID () != null) && ((!addsToSkill.getOnlyVersusAttacksFromMagicRealmID ().equals (attackFromMagicRealmID)) ||
+					
+					// Melee attacks only count as being from the attacker's magic realm for bonuses that say so, like Bless
+					((CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK.equals (attackFromSkillID)) &&
+						((addsToSkill.isAlsoVersusMeleeFromMagicRealm () == null) || (!addsToSkill.isAlsoVersusMeleeFromMagicRealm ())))))
 					result = AddSkillBonusResult.WRONG_ATTACK_MAGIC_REALM;
 				
 				else

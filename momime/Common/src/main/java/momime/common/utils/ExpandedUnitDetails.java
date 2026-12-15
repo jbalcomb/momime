@@ -24,6 +24,12 @@ public interface ExpandedUnitDetails extends MinimalUnitDetails
 	public Pick getModifiedUnitMagicRealmLifeformType ();
 
 	/**
+	 * @return Magic realm this unit's melee attacks count as being from, e.g. Death for Ghouls or Undead units; for normal units, their lifeform type,
+	 *		which matches no magic realm.  Only bonuses with alsoVersusMeleeFromMagicRealm (like Bless) take any notice of this.
+	 */
+	public String getMeleeAttackMagicRealmID ();
+
+	/**
 	 * @return Weapon grade this unit has, or null for summoned units and heroes
 	 */
 	public WeaponGrade getWeaponGrade ();

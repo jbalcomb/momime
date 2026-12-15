@@ -274,6 +274,11 @@ public final class DamageCalculatorImpl implements DamageCalculator
 							// so e.g. Storm Giants throw lightning bolts, which are Chaos-based RATs, rather than the Storm Giant being a Sorcery creature... which is a bit weird
 							attackFromMagicRealmID = xuAttacker.getRangedAttackType ().getMagicRealmID ();
 						}
+						else if (attackSkillID.equals (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK))
+						{
+							// Melee attacks are from the attacker's own magic realm, e.g. Ghouls' attacks are Death-based, so Bless can protect against them
+							attackFromMagicRealmID = xuAttacker.getMeleeAttackMagicRealmID ();
+						}
 						else
 						{
 							// Special attack magic realms are defined against the unit skill rather than the realm of the attacker

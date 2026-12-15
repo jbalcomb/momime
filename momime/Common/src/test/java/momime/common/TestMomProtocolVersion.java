@@ -32,7 +32,7 @@ public final class TestMomProtocolVersion
 	 * MomProtocolVersion and decide whether the change means this release can't play with the previous one.  If it does,
 	 * raise PROTOCOL_VERSION.  Either way, update this to the new fingerprint the test reports.
 	 */
-	private final static String REVIEWED_FINGERPRINT = "5673311e9c56e39ec005499adf3e65a0711c4312c2d1978bcda4c487cda88429";
+	private final static String REVIEWED_FINGERPRINT = "163b59cc17a4423ea5c5874506e46d603e4edef20ef7ae733ab1a137a292cb15";
 
 	/**
 	 * Fails when the wire schemas change, as a reminder to decide whether to raise PROTOCOL_VERSION

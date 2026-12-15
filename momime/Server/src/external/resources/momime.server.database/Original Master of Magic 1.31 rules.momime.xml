@@ -3521,6 +3521,7 @@ Dodatkowo, czarodziej może dowolnie wewnątrz węzłów rzucać czary, które n
             <text>Oddziały Prądów Chaosu</text>
         </unitMagicRealmPlural>
         <pickType>L</pickType>
+        <attacksCountAsMagicRealmID>MB03</attacksCountAsMagicRealmID>
         <enhancesDamageType>true</enhancesDamageType>
         <healEachTurn>true</healEachTurn>
         <gainExperienceEachTurn>true</gainExperienceEachTurn>
@@ -3541,6 +3542,7 @@ Dodatkowo, czarodziej może dowolnie wewnątrz węzłów rzucać czary, które n
         </unitMagicRealmPlural>
         <pickType>L</pickType>
         <castSpellsFromPickID>MB02</castSpellsFromPickID>
+        <attacksCountAsMagicRealmID>MB02</attacksCountAsMagicRealmID>
         <enhancesDamageType>true</enhancesDamageType>
         <healEachTurn>false</healEachTurn>
         <gainExperienceEachTurn>false</gainExperienceEachTurn>
@@ -20105,6 +20107,7 @@ Thrown weapons are available in a number of weapon grades which confer improved 
             <addsToSkillValueType>F</addsToSkillValueType>
             <addsToSkillValue>3</addsToSkillValue>
             <onlyVersusAttacksFromMagicRealmID>MB03</onlyVersusAttacksFromMagicRealmID>
+            <alsoVersusMeleeFromMagicRealm>true</alsoVersusMeleeFromMagicRealm>
         </addsToSkill>
         <addsToSkill>
             <addsToSkillID>UA05</addsToSkillID>
@@ -20119,6 +20122,7 @@ Thrown weapons are available in a number of weapon grades which confer improved 
             <addsToSkillValueType>F</addsToSkillValueType>
             <addsToSkillValue>3</addsToSkillValue>
             <onlyVersusAttacksFromMagicRealmID>MB02</onlyVersusAttacksFromMagicRealmID>
+            <alsoVersusMeleeFromMagicRealm>true</alsoVersusMeleeFromMagicRealm>
         </addsToSkill>
         <negatedBySkill negatedBySkillID="IS06">
             <negatedByUnitID>O</negatedByUnitID>
@@ -20715,6 +20719,7 @@ Thrown weapons are available in a number of weapon grades which confer improved 
             <addsToSkillValueType>F</addsToSkillValueType>
             <addsToSkillValue>3</addsToSkillValue>
             <onlyVersusAttacksFromMagicRealmID>MB03</onlyVersusAttacksFromMagicRealmID>
+            <alsoVersusMeleeFromMagicRealm>true</alsoVersusMeleeFromMagicRealm>
         </addsToSkill>
         <addsToSkill>
             <addsToSkillID>UA05</addsToSkillID>
@@ -20729,6 +20734,7 @@ Thrown weapons are available in a number of weapon grades which confer improved 
             <addsToSkillValueType>F</addsToSkillValueType>
             <addsToSkillValue>3</addsToSkillValue>
             <onlyVersusAttacksFromMagicRealmID>MB02</onlyVersusAttacksFromMagicRealmID>
+            <alsoVersusMeleeFromMagicRealm>true</alsoVersusMeleeFromMagicRealm>
         </addsToSkill>
     </unitSkill>
     <unitSkill unitSkillID="IS07">

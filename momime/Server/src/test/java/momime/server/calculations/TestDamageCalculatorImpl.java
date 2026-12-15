@@ -530,6 +530,7 @@ public final class TestDamageCalculatorImpl
 		when (xuAttacker.getModifiedSkillValue (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK)).thenReturn (3);	// ..and strength 3 attack per figure, so 18 hits...
 		when (xuAttacker.hasModifiedSkill (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_PLUS_TO_HIT)).thenReturn (true);
 		when (xuAttacker.getModifiedSkillValue (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_PLUS_TO_HIT)).thenReturn (1);	// ..with 40% chance to hit on each
+		when (xuAttacker.getMeleeAttackMagicRealmID ()).thenReturn ("MB02");		// Attacker is a Death creature
 		
 		final ExpandedUnitDetails xuDefender = mock (ExpandedUnitDetails.class);
 		when (expand.expandUnitDetails (eq (defender), anyList (),
@@ -555,6 +556,7 @@ public final class TestDamageCalculatorImpl
 		assertEquals (12, dmg.getPotentialHits ().intValue ());
 		assertEquals (4, dmg.getChanceToHit ());
 		assertEquals (DamageResolutionTypeID.ILLUSIONARY, dmg.getDamageResolutionTypeID ());
+		assertEquals ("MB02", dmg.getAttackFromMagicRealmID ());		// Melee attacks count as the attacker's magic realm, so e.g. Bless protects against them
 
 		// Check the message that got sent to the attacker
 		assertEquals (1, attackingConn.getMessages ().size ());

@@ -268,7 +268,7 @@ public final class CombatAIImpl implements CombatAI
 				if (isRangedAttack)
 					attackFromMagicRealmID = attacker.getRangedAttackType ().getMagicRealmID ();
 				else
-					attackFromMagicRealmID = db.findUnitSkill (attackSkillID, "selectBestTarget").getMagicRealmID ();
+					attackFromMagicRealmID = attacker.getMeleeAttackMagicRealmID ();		// e.g. Ghouls' melee attacks are Death-based, so Bless protects against them
 
 				// Make sure we can actually see it
 				final ExpandedUnitDetails xu = getExpandUnitDetails ().expandUnitDetails (thisUnit, Arrays.asList (attacker), attackSkillID, attackFromMagicRealmID, players, mem, db);
