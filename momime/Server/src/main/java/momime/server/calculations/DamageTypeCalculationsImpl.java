@@ -1,6 +1,5 @@
 package momime.server.calculations;
 
-import java.util.Iterator;
 import java.util.List;
 
 import com.ndg.map.coordinates.MapCoordinates3DEx;
@@ -10,13 +9,12 @@ import momime.common.database.CommonDatabase;
 import momime.common.database.CommonDatabaseConstants;
 import momime.common.database.DamageType;
 import momime.common.database.DamageTypeImmunity;
-import momime.common.database.Pick;
 import momime.common.database.RecordNotFoundException;
-import momime.common.database.UnitSkillEx;
 import momime.common.messages.MapAreaOfCombatTiles;
 import momime.common.messages.MemoryBuilding;
 import momime.common.messages.MomCombatTile;
 import momime.common.utils.CombatMapUtils;
+import momime.common.utils.DamageTypeUtils;
 import momime.common.utils.ExpandedUnitDetails;
 import momime.common.utils.UnitUtils;
 
@@ -31,6 +29,9 @@ public final class DamageTypeCalculationsImpl implements DamageTypeCalculations
 	/** Combat map utils */
 	private CombatMapUtils combatMapUtils;
 	
+	/** Damage type utils */
+	private DamageTypeUtils damageTypeUtils;
+	
 	/**
 	 * @param attacker Unit making the attack
 	 * @param attackSkillID The skill being used to attack
@@ -43,44 +44,7 @@ public final class DamageTypeCalculationsImpl implements DamageTypeCalculations
 	public final DamageType determineSkillDamageType (final ExpandedUnitDetails attacker, final String attackSkillID, final CommonDatabase db)
 		throws RecordNotFoundException, MomException
 	{
-		// Look up basic damage type of skill - if it is the ranged attack skill, then the base damage type comes from the RAT instead
-		final String damageTypeID;
-		if (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK.equals (attackSkillID))
-			damageTypeID = attacker.getRangedAttackType ().getDamageTypeID ();
-		else
-			damageTypeID = db.findUnitSkill (attackSkillID, "determineSkillDamageType").getDamageTypeID ();
-		
-		DamageType damageType = db.findDamageType (damageTypeID, "determineSkillDamageType");
-		
-		// Does it have an enhanced version?
-		if (damageType.getEnhancedVersion () != null)
-		{
-			// Do we have a unit type or weapon grade that grants the enhanced version?
-			// Simply being a hero, chaos channeled unit or undead makes attacks negate Weapon Immunity
-			final Pick magicRealm = attacker.getModifiedUnitMagicRealmLifeformType ();
-			boolean enhanced = (magicRealm.isEnhancesDamageType () != null) && (magicRealm.isEnhancesDamageType ());
-			
-			// Any weapon grade other than normal weapons also negate Weapon Immunity
-			if ((!enhanced) && (attacker.getWeaponGrade () != null))
-				enhanced = attacker.getWeaponGrade ().isEnhancesDamageType ();
-			
-			// Lastly check for any skills that negate Weapon Immunity, e.g. Eldritch Weapon
-			if (!enhanced)
-			{
-				final Iterator<String> iter = attacker.listModifiedSkillIDs ().iterator ();
-				while ((!enhanced) && (iter.hasNext ()))
-				{
-					final UnitSkillEx unitSkill = db.findUnitSkill (iter.next (), "determineSkillDamageType");
-					if ((unitSkill.isEnhancesDamageType () != null) && (unitSkill.isEnhancesDamageType ()))
-						enhanced = true;
-				}
-			}
-			
-			if (enhanced)
-				damageType = db.findDamageType (damageType.getEnhancedVersion (), "determineSkillDamageType-E");
-		}
-		
-		return damageType;
+		return getDamageTypeUtils ().determineSkillDamageType (attacker, attackSkillID, db);
 	}
 	
 	/**
@@ -166,5 +130,21 @@ public final class DamageTypeCalculationsImpl implements DamageTypeCalculations
 	public final void setCombatMapUtils (final CombatMapUtils proc)
 	{
 		combatMapUtils = proc;
+	}
+
+	/**
+	 * @return Damage type utils
+	 */
+	public final DamageTypeUtils getDamageTypeUtils ()
+	{
+		return damageTypeUtils;
+	}
+
+	/**
+	 * @param utils Damage type utils
+	 */
+	public final void setDamageTypeUtils (final DamageTypeUtils utils)
+	{
+		damageTypeUtils = utils;
 	}
 }

@@ -442,8 +442,11 @@
 		<property name="knownWizardUtils" ref="knownWizardUtils" />
 	</bean>
 	
+	<bean id="damageTypeUtils" class="momime.common.utils.DamageTypeUtilsImpl" />
+	
 	<bean id="combatFleeUtils" class="momime.common.utils.CombatFleeUtilsImpl">
 		<property name="expandUnitDetails" ref="expandUnitDetails" />
+		<property name="damageTypeUtils" ref="damageTypeUtils" />
 	</bean>
 	
 </beans>

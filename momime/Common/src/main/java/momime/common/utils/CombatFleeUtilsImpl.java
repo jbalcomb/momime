@@ -1,6 +1,7 @@
 package momime.common.utils;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -15,6 +16,7 @@ import com.ndg.multiplayer.session.PlayerPublicDetails;
 import momime.common.MomException;
 import momime.common.database.CommonDatabase;
 import momime.common.database.CommonDatabaseConstants;
+import momime.common.database.DamageType;
 import momime.common.database.NegatedByUnitID;
 import momime.common.database.RecordNotFoundException;
 import momime.common.messages.FogOfWarMemory;
@@ -26,8 +28,15 @@ import momime.common.messages.UnitStatusID;
  */
 public final class CombatFleeUtilsImpl implements CombatFleeUtils
 {
+	/** Attacks that a pursuing enemy could hurt us with */
+	private final static List<String> ATTACK_SKILL_IDS = Arrays.asList
+		(CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK);
+	
 	/** expandUnitDetails method */
 	private ExpandUnitDetails expandUnitDetails;
+	
+	/** Damage type utils */
+	private DamageTypeUtils damageTypeUtils;
 	
 	/**
 	 * @param combatLocation Where the combat is taking place
@@ -84,9 +93,10 @@ public final class CombatFleeUtilsImpl implements CombatFleeUtils
 					Integer fastestEnemyUnit = null;
 					for (final ExpandedUnitDetails enemyUnit : enemyUnits)
 					{
-						// If we can't fly, or they can fly  AND  we're not invisible, or they can see invisible
+						// If we can't fly, or they can fly  AND  we're not invisible, or they can see invisible  AND  they can hurt us
 						if (((Collections.disjoint (xu.listBasicSkillIDs (), flightSkills)) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), flightSkills))) &&
-							((Collections.disjoint (xu.listBasicSkillIDs (), CommonDatabaseConstants.UNIT_SKILL_IDS_INVISIBILITY)) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), skillsThatNegateInvisibility))))
+							((Collections.disjoint (xu.listBasicSkillIDs (), CommonDatabaseConstants.UNIT_SKILL_IDS_INVISIBILITY)) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), skillsThatNegateInvisibility))) &&
+							(canHurt (enemyUnit, mu, players, mem, db)))
 						{
 							// Is it faster?
 							if ((fastestEnemyUnit == null) || (fastestEnemyUnit < enemyUnit.getMovementSpeed ()))
@@ -118,6 +128,43 @@ public final class CombatFleeUtilsImpl implements CombatFleeUtils
 	}
 	
 	/**
+	 * An enemy that can't hurt a unit can't stop it getting away, e.g. Wraith Form units escape from normal units that don't have magic weapons.
+	 * 
+	 * @param enemyUnit Enemy unit that might pursue us
+	 * @param ourUnit Our unit that is trying to flee
+	 * @param players Players list
+	 * @param mem Known overland terrain, units, buildings and so on
+	 * @param db Lookup lists built over the XML database
+	 * @return Whether the enemy unit has a melee or ranged attack that our unit has no immunity to
+	 * @throws RecordNotFoundException If the definition of the unit, a skill or spell or so on cannot be found in the db
+	 * @throws PlayerNotFoundException If we cannot find the player who owns the unit
+	 * @throws MomException If the calculation logic runs into a situation it doesn't know how to deal with
+	 */
+	final boolean canHurt (final ExpandedUnitDetails enemyUnit, final MemoryUnit ourUnit,
+		final List<? extends PlayerPublicDetails> players, final FogOfWarMemory mem, final CommonDatabase db)
+		throws RecordNotFoundException, PlayerNotFoundException, MomException
+	{
+		// Work out our skills against this enemy, since they may have skills that negate our immunities, e.g. Holy Weapon negates Weapon Immunity
+		final List<ExpandedUnitDetails> enemies = new ArrayList<ExpandedUnitDetails> ();
+		enemies.add (enemyUnit);
+		final ExpandedUnitDetails xu = getExpandUnitDetails ().expandUnitDetails (ourUnit, enemies, null, null, players, mem, db);
+		
+		boolean result = false;
+		for (final String attackSkillID : ATTACK_SKILL_IDS)
+			if ((!result) && (enemyUnit.hasModifiedSkill (attackSkillID)) && (enemyUnit.getModifiedSkillValue (attackSkillID) != null) &&
+				(enemyUnit.getModifiedSkillValue (attackSkillID) > 0) &&
+				((!CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK.equals (attackSkillID)) || (enemyUnit.getRangedAttackType () != null)))
+			{
+				// Immunities that only boost our defence still count, e.g. Weapon Immunity gives 10 defence against normal weapons
+				final DamageType damageType = getDamageTypeUtils ().determineSkillDamageType (enemyUnit, attackSkillID, db);
+				if (damageType.getDamageTypeImmunity ().stream ().noneMatch (i -> xu.hasModifiedSkill (i.getUnitSkillID ())))
+					result = true;
+			}
+		
+		return result;
+	}
+	
+	/**
 	 * @return expandUnitDetails method
 	 */
 	public final ExpandUnitDetails getExpandUnitDetails ()
@@ -131,5 +178,21 @@ public final class CombatFleeUtilsImpl implements CombatFleeUtils
 	public final void setExpandUnitDetails (final ExpandUnitDetails e)
 	{
 		expandUnitDetails = e;
+	}
+
+	/**
+	 * @return Damage type utils
+	 */
+	public final DamageTypeUtils getDamageTypeUtils ()
+	{
+		return damageTypeUtils;
+	}
+
+	/**
+	 * @param utils Damage type utils
+	 */
+	public final void setDamageTypeUtils (final DamageTypeUtils utils)
+	{
+		damageTypeUtils = utils;
 	}
 }

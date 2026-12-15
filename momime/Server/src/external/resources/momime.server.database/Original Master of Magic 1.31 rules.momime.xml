@@ -17851,7 +17851,6 @@ A darkened icon represents a minus, for example from a curse type spell.</text>
         <standActionID>STAND</standActionID>
         <moveActionID>WALK</moveActionID>
         <unitSkillCombatColour>7FFFFFFF</unitSkillCombatColour>
-        <allowsEasilyFleeingCombat>true</allowsEasilyFleeingCombat>
         <negatedBySkill negatedBySkillID="IS36">
             <negatedByUnitID>O</negatedByUnitID>
         </negatedBySkill>
@@ -20563,7 +20562,6 @@ Thrown weapons are available in a number of weapon grades which confer improved 
         <standActionID>STAND</standActionID>
         <moveActionID>WALK</moveActionID>
         <unitSkillCombatColour>7FFFFFFF</unitSkillCombatColour>
-        <allowsEasilyFleeingCombat>true</allowsEasilyFleeingCombat>
         <grantsSkill>US008</grantsSkill>
         <negatedBySkill negatedBySkillID="IS36">
             <negatedByUnitID>O</negatedByUnitID>
@@ -21215,7 +21213,6 @@ Thrown weapons are available in a number of weapon grades which confer improved 
         <standActionID>STAND</standActionID>
         <moveActionID>WALK</moveActionID>
         <unitSkillCombatColour>7FFFFFFF</unitSkillCombatColour>
-        <allowsEasilyFleeingCombat>true</allowsEasilyFleeingCombat>
         <grantsSkill>US008</grantsSkill>
     </unitSkill>
     <unitSkill unitSkillID="SC005">
