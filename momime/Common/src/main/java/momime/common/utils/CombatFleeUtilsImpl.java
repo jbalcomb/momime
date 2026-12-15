@@ -83,35 +83,43 @@ public final class CombatFleeUtilsImpl implements CombatFleeUtils
 			{
 				final ExpandedUnitDetails xu = getExpandUnitDetails ().expandUnitDetails (mu, null, null, null, players, mem, db);
 
-				// Figure out the chance of this unit fleeing 
-				final CombatFleeChance chance;
-				if (!Collections.disjoint (xu.listBasicSkillIDs (), skillsThatAllowEasilyFleeingCombat))
-					chance = CombatFleeChance.EASILY_FLEE;
-				else
+				// Figure out the chance of this unit fleeing.
+				// Teleporting and Merging units have effectively unlimited movement, so only another one of them can keep up.
+				final boolean weEasilyFlee = !Collections.disjoint (xu.listBasicSkillIDs (), skillsThatAllowEasilyFleeingCombat);
+				
+				// Find the fastest enemy unit that can pursue us
+				Integer fastestEnemyUnit = null;
+				boolean enemyCanKeepUp = false;
+				for (final ExpandedUnitDetails enemyUnit : enemyUnits)
 				{
-					// Find the fastest enemy unit that can pursue us
-					Integer fastestEnemyUnit = null;
-					for (final ExpandedUnitDetails enemyUnit : enemyUnits)
+					// If we can't fly, or they can fly  AND  we're not invisible, or they can see invisible  AND  they can hurt us
+					// AND  if we can teleport or merge, so can they
+					if (((Collections.disjoint (xu.listBasicSkillIDs (), flightSkills)) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), flightSkills))) &&
+						((Collections.disjoint (xu.listBasicSkillIDs (), CommonDatabaseConstants.UNIT_SKILL_IDS_INVISIBILITY)) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), skillsThatNegateInvisibility))) &&
+						((!weEasilyFlee) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), skillsThatAllowEasilyFleeingCombat))) &&
+						(canHurt (enemyUnit, mu, players, mem, db)))
 					{
-						// If we can't fly, or they can fly  AND  we're not invisible, or they can see invisible  AND  they can hurt us
-						if (((Collections.disjoint (xu.listBasicSkillIDs (), flightSkills)) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), flightSkills))) &&
-							((Collections.disjoint (xu.listBasicSkillIDs (), CommonDatabaseConstants.UNIT_SKILL_IDS_INVISIBILITY)) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), skillsThatNegateInvisibility))) &&
-							(canHurt (enemyUnit, mu, players, mem, db)))
-						{
-							// Is it faster?
-							if ((fastestEnemyUnit == null) || (fastestEnemyUnit < enemyUnit.getMovementSpeed ()))
-								fastestEnemyUnit = enemyUnit.getMovementSpeed ();
-						}
+						enemyCanKeepUp = true;
+						
+						// Is it faster?
+						if ((fastestEnemyUnit == null) || (fastestEnemyUnit < enemyUnit.getMovementSpeed ()))
+							fastestEnemyUnit = enemyUnit.getMovementSpeed ();
 					}
-					
-					// Are we faster, the same, or slower than the fastest enemy unit that can pursue us?
-					if ((fastestEnemyUnit == null) || (fastestEnemyUnit < xu.getMovementSpeed ()))
-						chance = CombatFleeChance.EASILY_FLEE;
-					else if (fastestEnemyUnit.equals (xu.getMovementSpeed ()))
-						chance = CombatFleeChance.CHANCE_TO_FLEE;
-					else
-						chance = CombatFleeChance.CANNOT_FLEE;
 				}
+				
+				final CombatFleeChance chance;
+				if (weEasilyFlee)
+					
+					// Movement speed doesn't matter between two units that can both go anywhere
+					chance = enemyCanKeepUp ? CombatFleeChance.CHANCE_TO_FLEE : CombatFleeChance.EASILY_FLEE;
+				
+				// Are we faster, the same, or slower than the fastest enemy unit that can pursue us?
+				else if ((fastestEnemyUnit == null) || (fastestEnemyUnit < xu.getMovementSpeed ()))
+					chance = CombatFleeChance.EASILY_FLEE;
+				else if (fastestEnemyUnit.equals (xu.getMovementSpeed ()))
+					chance = CombatFleeChance.CHANCE_TO_FLEE;
+				else
+					chance = CombatFleeChance.CANNOT_FLEE;
 				
 				// Add to results
 				List<ExpandedUnitDetails> list = result.get (chance);

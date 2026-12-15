@@ -35,7 +35,7 @@ import momime.server.utils.UnitServerUtilsImpl;
 
 /**
  * Checks, against the real rules database, each unit's chance of fleeing from combat.
- * Teleporting and Merging units always get away.  Anyone else gets away from enemies that can't fly after them, can't see them, or can't hurt them,
+ * Teleporting and Merging units can only be caught by other Teleporting or Merging units.  Anyone else gets away from enemies that can't fly after them, can't see them, or can't hurt them,
  * and otherwise has to outrun them.
  */
 public final class TestCombatFleeChances extends ServerTestData
@@ -184,14 +184,17 @@ public final class TestCombatFleeChances extends ServerTestData
 	}
 
 	/**
-	 * Teleporting and Merging units always get away, even from faster enemies
+	 * Teleporting and Merging units get away from anyone who can't teleport or merge, and have a chance to get away from those who can, whatever their speeds
 	 * @throws Exception If there is a problem
 	 */
 	@Test
 	public final void testTeleportingAndMerging () throws Exception
 	{
-		assertEquals (CombatFleeChance.EASILY_FLEE, chance (UNICORNS, null, null, GREAT_WYRM, 0));
-		assertEquals (CombatFleeChance.EASILY_FLEE, chance (GREAT_WYRM, null, null, GREAT_WYRM, 0));
+		assertEquals (CombatFleeChance.EASILY_FLEE, chance (UNICORNS, null, null, HELL_HOUNDS, 0));
+		assertEquals (CombatFleeChance.EASILY_FLEE, chance (GREAT_WYRM, null, null, HELL_HOUNDS, 0));
+		assertEquals (CombatFleeChance.CHANCE_TO_FLEE, chance (UNICORNS, null, null, GREAT_WYRM, 0));
+		assertEquals (CombatFleeChance.CHANCE_TO_FLEE, chance (GREAT_WYRM, null, null, UNICORNS, 0));
+		assertEquals (CombatFleeChance.CHANCE_TO_FLEE, chance (UNICORNS, null, null, UNICORNS, 0));
 	}
 
 	/**
