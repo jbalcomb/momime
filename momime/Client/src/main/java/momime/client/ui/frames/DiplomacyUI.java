@@ -6,6 +6,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.GridBagLayout;
+import java.awt.GridLayout;
 import java.awt.Image;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -1763,8 +1764,31 @@ public final class DiplomacyUI extends MomClientFrameUI
 		if (text != null)
 			components.addAll (getUtils ().wrapLabels (getMediumFont (), MomUIConstants.GOLD, text, textPanelLayout.getWidth ()));
 		
-		if (componentsBelowText != null)
-			components.addAll (componentsBelowText);
+		if ((componentsBelowText != null) && (!componentsBelowText.isEmpty ()))
+		{
+			// Normally each choice goes on its own line, but if there's too many to fit under the text (e.g. the other wizard offers us 4 spells
+			// to choose from, plus the option to refuse) then lay them out across several columns, so the last choice (usually to back out) is never cut off
+			final int textHeight = components.stream ().mapToInt (c -> c.getPreferredSize ().height).sum ();
+			final int rowHeight = componentsBelowText.stream ().mapToInt (c -> c.getPreferredSize ().height).max ().getAsInt ();
+			final int rowsAvailable = Math.max (1, (textPanelLayout.getHeight () - textHeight) / Math.max (1, rowHeight));
+			
+			if (componentsBelowText.size () <= rowsAvailable)
+				components.addAll (componentsBelowText);
+			else
+			{
+				// Spacers only make sense when the choices are one per line
+				final List<Component> choices = componentsBelowText.stream ().filter (c -> !(c instanceof Box.Filler)).collect (Collectors.toList ());
+				final int columns = (choices.size () + rowsAvailable - 1) / rowsAvailable;
+				
+				final JPanel choicesPanel = new JPanel (new GridLayout (0, columns));
+				choicesPanel.setOpaque (false);
+				choices.forEach (c -> choicesPanel.add (c));
+				
+				// GridLayout would otherwise squash the panel down to its preferred width, rather than using the width of the text area
+				choicesPanel.setPreferredSize (new Dimension (textPanelLayout.getWidth (), choicesPanel.getPreferredSize ().height));
+				components.add (choicesPanel);
+			}
+		}
 		
 		updateTextPanel (components);
 	}

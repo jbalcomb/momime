@@ -1,5 +1,13 @@
 package momime.client.ui.frames;
 
+import momime.common.messages.DiplomacyAction;
+import momime.common.messages.clienttoserver.RequestDiplomacyMessage;
+import com.ndg.multiplayer.base.client.ClientToServerConnection;
+import java.awt.event.MouseEvent;
+import java.awt.Point;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -46,6 +54,7 @@ import momime.common.database.Language;
 import momime.common.database.LanguageTextVariant;
 import momime.common.database.ProductionTypeEx;
 import momime.common.database.RelationScore;
+import momime.common.database.Spell;
 import momime.common.database.WizardEx;
 import momime.common.database.WizardPersonality;
 import momime.common.messages.DiplomacyWizardDetails;
@@ -61,12 +70,20 @@ import momime.common.utils.KnownWizardUtils;
 @ExtendWith(MockitoExtension.class)
 public final class TestDiplomacyUI extends ClientTestData
 {
+	/** Where "Refuse Ariel's proposal" is drawn when choosing from 4 spells, from the golden image */
+	private final static Point REFUSE_WITH_FOUR_SPELLS = new Point (320, 357);
+
 	/**
 	 * Tests the DiplomacyUI class
 	 * @param anotherWizard True if custom photo; false for standard photo 
+	 * @param textState What the conversation is showing
+	 * @param requestSpellID Spell being asked for, if any
+	 * @param tradeableSpellIDs Spells to choose from, if any
+	 * @return The diplomacy screen, laid out but not displayed
 	 * @throws Exception If there is a problem
 	 */
-	public final void testDiplomacyUI (final boolean anotherWizard) throws Exception
+	public final DiplomacyUI testDiplomacyUI (final boolean anotherWizard, final DiplomacyTextState textState, final String requestSpellID,
+		final List<String> tradeableSpellIDs) throws Exception
 	{
 		// Set look and feel
 		final NdgUIUtils utils = new NdgUIUtilsImpl ();
@@ -89,7 +106,7 @@ public final class TestDiplomacyUI extends ClientTestData
 		when (db.findRelationScore ("RS05", "DiplomacyUI")).thenReturn (relationScore);
 		
 		final WizardPersonality personality = new WizardPersonality ();
-		when (db.getWizardPersonality ()).thenReturn (Arrays.asList (personality));
+		lenient ().when (db.getWizardPersonality ()).thenReturn (Arrays.asList (personality));		// Only used for the initial contact greeting
 		
 		final LanguageTextVariant phrase = new LanguageTextVariant ();
 		personality.getInitialMeetingPhrase ().add (phrase);
@@ -120,6 +137,24 @@ public final class TestDiplomacyUI extends ClientTestData
 		// Mock entries from the language XML
 		final DiplomacyScreen diplomacyScreenLang = new DiplomacyScreen ();
 		diplomacyScreenLang.getTitle ().add (createLanguageText (Language.ENGLISH, "Diplomacy"));
+		diplomacyScreenLang.getRefuseProposal ().add (createLanguageText (Language.ENGLISH, "Refuse TALKING_PLAYER_NAME's proposal"));
+		
+		final LanguageTextVariant exchangeSpellOurs = new LanguageTextVariant ();
+		exchangeSpellOurs.getTextVariant ().add (createLanguageText (Language.ENGLISH,
+			"I am in great need of the spell of SPELL_NAME. Perhaps you would be willing to exchange it for another spell?"));
+		diplomacyScreenLang.getExchangeSpellOursPhrase ().add (exchangeSpellOurs);
+		
+		// Spells being traded
+		final List<String> spellIDs = new ArrayList<String> (tradeableSpellIDs);
+		if (requestSpellID != null)
+			spellIDs.add (requestSpellID);
+		
+		for (final String spellID : spellIDs)
+		{
+			final Spell spell = new Spell ();
+			spell.getSpellName ().add (createLanguageText (Language.ENGLISH, "Spell " + spellID));
+			when (db.findSpell (spellID, "initializeText")).thenReturn (spell);
+		}
 		
 		final MomLanguagesEx lang = mock (MomLanguagesEx.class);
 		when (lang.getDiplomacyScreen ()).thenReturn (diplomacyScreenLang);
@@ -221,12 +256,15 @@ public final class TestDiplomacyUI extends ClientTestData
 		diplomacy.setSpellClientUtils (new SpellClientUtilsImpl ());
 		diplomacy.setRandomUtils (mock (RandomUtils.class));
 		diplomacy.setPortraitState (DiplomacyPortraitState.APPEARING);
-		diplomacy.setTextState (DiplomacyTextState.INITIAL_CONTACT);
+		diplomacy.setTextState (textState);
+		diplomacy.setRequestSpellID (requestSpellID);
+		diplomacy.getTradeableSpellIDs ().addAll (tradeableSpellIDs);
 		diplomacy.setTextUtils (new TextUtilsImpl ());
 		
 		// Display form
 		diplomacy.initializeTalkingWizard ();
 		UITestSupport.assertLooksRight (() -> { diplomacy.createFrame (); return diplomacy.getFrame (); });
+		return diplomacy;
 	}
 
 	/**
@@ -236,7 +274,7 @@ public final class TestDiplomacyUI extends ClientTestData
 	@Test
 	public final void testDiplomacyUI_StandardPhoto () throws Exception
 	{
-		testDiplomacyUI (false);
+		testDiplomacyUI (false, DiplomacyTextState.INITIAL_CONTACT, null, new ArrayList<String> ());
 	}
 
 	/**
@@ -246,6 +284,27 @@ public final class TestDiplomacyUI extends ClientTestData
 	@Test
 	public final void testDiplomacyUI_CustomPhoto () throws Exception
 	{
-		testDiplomacyUI (true);
+		testDiplomacyUI (true, DiplomacyTextState.INITIAL_CONTACT, null, new ArrayList<String> ());
+	}
+
+	/**
+	 * Tests the other wizard asking for one of our spells, offering the most spells it can (4) in exchange.
+	 * There must still be room to refuse.
+	 * @throws Exception If there is a problem
+	 */
+	@Test
+	public final void testDiplomacyUI_ExchangeSpellOurs_FourSpells () throws Exception
+	{
+		final DiplomacyUI diplomacy = testDiplomacyUI (false, DiplomacyTextState.PROPOSE_EXCHANGE_SPELL_OURS, "SP001", Arrays.asList ("SP002", "SP003", "SP004", "SP005"));
+		
+		// Click where the golden image shows "Refuse Ariel's proposal"
+		final ClientToServerConnection serverConnection = mock (ClientToServerConnection.class);
+		when (diplomacy.getClient ().getServerConnection ()).thenReturn (serverConnection);
+		
+		// (No need to check the window still looks like the golden image - testDiplomacyUI just did, and the click point is in the text, which doesn't animate)
+		UITestSupport.click (diplomacy.getFrame (), REFUSE_WITH_FOUR_SPELLS.x, REFUSE_WITH_FOUR_SPELLS.y, MouseEvent.BUTTON1);
+		
+		verify (serverConnection).sendMessageToServer (argThat ((m) -> (m instanceof RequestDiplomacyMessage msg) &&
+			(msg.getAction () == DiplomacyAction.REFUSE_EXCHANGE_SPELL) && ("SP001".equals (msg.getRequestSpellID ()))));
 	}
 }
