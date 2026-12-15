@@ -1,0 +1,1366 @@
+diff --git a/Common/src/main/java/momime/common/utils/CombatFleeUtilsImpl.java b/Common/src/main/java/momime/common/utils/CombatFleeUtilsImpl.java
+index 2b70b230..39b35617 100644
+--- a/Common/src/main/java/momime/common/utils/CombatFleeUtilsImpl.java
++++ b/Common/src/main/java/momime/common/utils/CombatFleeUtilsImpl.java
+@@ -1,6 +1,7 @@
+ package momime.common.utils;
+ 
+ import java.util.ArrayList;
++import java.util.Arrays;
+ import java.util.Collections;
+ import java.util.HashMap;
+ import java.util.List;
+@@ -15,6 +16,7 @@ import com.ndg.multiplayer.session.PlayerPublicDetails;
+ import momime.common.MomException;
+ import momime.common.database.CommonDatabase;
+ import momime.common.database.CommonDatabaseConstants;
++import momime.common.database.DamageType;
+ import momime.common.database.NegatedByUnitID;
+ import momime.common.database.RecordNotFoundException;
+ import momime.common.messages.FogOfWarMemory;
+@@ -26,9 +28,16 @@ import momime.common.messages.UnitStatusID;
+  */
+ public final class CombatFleeUtilsImpl implements CombatFleeUtils
+ {
++	/** Attacks that a pursuing enemy could hurt us with */
++	private final static List<String> ATTACK_SKILL_IDS = Arrays.asList
++		(CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK);
++	
+ 	/** expandUnitDetails method */
+ 	private ExpandUnitDetails expandUnitDetails;
+ 	
++	/** Damage type utils */
++	private DamageTypeUtils damageTypeUtils;
++	
+ 	/**
+ 	 * @param combatLocation Where the combat is taking place
+ 	 * @param ourPlayerID Which player is trying to flee
+@@ -74,35 +83,52 @@ public final class CombatFleeUtilsImpl implements CombatFleeUtils
+ 			{
+ 				final ExpandedUnitDetails xu = getExpandUnitDetails ().expandUnitDetails (mu, null, null, null, players, mem, db);
+ 
+-				// Figure out the chance of this unit fleeing 
+-				final CombatFleeChance chance;
+-				if (!Collections.disjoint (xu.listBasicSkillIDs (), skillsThatAllowEasilyFleeingCombat))
+-					chance = CombatFleeChance.EASILY_FLEE;
+-				else
++				// Figure out the chance of this unit fleeing.
++				// Teleporting and Merging units have effectively unlimited movement, so only another one of them can keep up,
++				// and they catch anyone who can't teleport or merge.
++				final boolean weEasilyFlee = !Collections.disjoint (xu.listBasicSkillIDs (), skillsThatAllowEasilyFleeingCombat);
++				
++				// Find the fastest enemy unit that can pursue us
++				Integer fastestEnemyUnit = null;
++				boolean enemyCanKeepUp = false;
++				boolean enemyEasilyPursues = false;
++				for (final ExpandedUnitDetails enemyUnit : enemyUnits)
+ 				{
+-					// Find the fastest enemy unit that can pursue us
+-					Integer fastestEnemyUnit = null;
+-					for (final ExpandedUnitDetails enemyUnit : enemyUnits)
++					// If we can't fly, or they can fly  AND  we're not invisible, or they can see invisible  AND  they can hurt us
++					// AND  if we can teleport or merge, so can they
++					if (((Collections.disjoint (xu.listBasicSkillIDs (), flightSkills)) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), flightSkills))) &&
++						((Collections.disjoint (xu.listBasicSkillIDs (), CommonDatabaseConstants.UNIT_SKILL_IDS_INVISIBILITY)) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), skillsThatNegateInvisibility))) &&
++						((!weEasilyFlee) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), skillsThatAllowEasilyFleeingCombat))) &&
++						(canHurt (enemyUnit, mu, players, mem, db)))
+ 					{
+-						// If we can't fly, or they can fly  AND  we're not invisible, or they can see invisible
+-						if (((Collections.disjoint (xu.listBasicSkillIDs (), flightSkills)) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), flightSkills))) &&
+-							((Collections.disjoint (xu.listBasicSkillIDs (), CommonDatabaseConstants.UNIT_SKILL_IDS_INVISIBILITY)) || (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), skillsThatNegateInvisibility))))
+-						{
+-							// Is it faster?
+-							if ((fastestEnemyUnit == null) || (fastestEnemyUnit < enemyUnit.getMovementSpeed ()))
+-								fastestEnemyUnit = enemyUnit.getMovementSpeed ();
+-						}
++						enemyCanKeepUp = true;
++						if (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), skillsThatAllowEasilyFleeingCombat))
++							enemyEasilyPursues = true;
++						
++						// Is it faster?
++						if ((fastestEnemyUnit == null) || (fastestEnemyUnit < enemyUnit.getMovementSpeed ()))
++							fastestEnemyUnit = enemyUnit.getMovementSpeed ();
+ 					}
+-					
+-					// Are we faster, the same, or slower than the fastest enemy unit that can pursue us?
+-					if ((fastestEnemyUnit == null) || (fastestEnemyUnit < xu.getMovementSpeed ()))
+-						chance = CombatFleeChance.EASILY_FLEE;
+-					else if (fastestEnemyUnit.equals (xu.getMovementSpeed ()))
+-						chance = CombatFleeChance.CHANCE_TO_FLEE;
+-					else
+-						chance = CombatFleeChance.CANNOT_FLEE;
+ 				}
+ 				
++				final CombatFleeChance chance;
++				if (weEasilyFlee)
++					
++					// Movement speed doesn't matter between two units that can both go anywhere
++					chance = enemyCanKeepUp ? CombatFleeChance.CHANCE_TO_FLEE : CombatFleeChance.EASILY_FLEE;
++				
++				// Can't outrun a unit that can go anywhere
++				else if (enemyEasilyPursues)
++					chance = CombatFleeChance.CANNOT_FLEE;
++				
++				// Are we faster, the same, or slower than the fastest enemy unit that can pursue us?
++				else if ((fastestEnemyUnit == null) || (fastestEnemyUnit < xu.getMovementSpeed ()))
++					chance = CombatFleeChance.EASILY_FLEE;
++				else if (fastestEnemyUnit.equals (xu.getMovementSpeed ()))
++					chance = CombatFleeChance.CHANCE_TO_FLEE;
++				else
++					chance = CombatFleeChance.CANNOT_FLEE;
++				
+ 				// Add to results
+ 				List<ExpandedUnitDetails> list = result.get (chance);
+ 				if (list == null)
+@@ -117,6 +143,43 @@ public final class CombatFleeUtilsImpl implements CombatFleeUtils
+ 		return result;
+ 	}
+ 	
++	/**
++	 * An enemy that can't hurt a unit can't stop it getting away, e.g. Wraith Form units escape from normal units that don't have magic weapons.
++	 * 
++	 * @param enemyUnit Enemy unit that might pursue us
++	 * @param ourUnit Our unit that is trying to flee
++	 * @param players Players list
++	 * @param mem Known overland terrain, units, buildings and so on
++	 * @param db Lookup lists built over the XML database
++	 * @return Whether the enemy unit has a melee or ranged attack that our unit has no immunity to
++	 * @throws RecordNotFoundException If the definition of the unit, a skill or spell or so on cannot be found in the db
++	 * @throws PlayerNotFoundException If we cannot find the player who owns the unit
++	 * @throws MomException If the calculation logic runs into a situation it doesn't know how to deal with
++	 */
++	final boolean canHurt (final ExpandedUnitDetails enemyUnit, final MemoryUnit ourUnit,
++		final List<? extends PlayerPublicDetails> players, final FogOfWarMemory mem, final CommonDatabase db)
++		throws RecordNotFoundException, PlayerNotFoundException, MomException
++	{
++		// Work out our skills against this enemy, since they may have skills that negate our immunities, e.g. Holy Weapon negates Weapon Immunity
++		final List<ExpandedUnitDetails> enemies = new ArrayList<ExpandedUnitDetails> ();
++		enemies.add (enemyUnit);
++		final ExpandedUnitDetails xu = getExpandUnitDetails ().expandUnitDetails (ourUnit, enemies, null, null, players, mem, db);
++		
++		boolean result = false;
++		for (final String attackSkillID : ATTACK_SKILL_IDS)
++			if ((!result) && (enemyUnit.hasModifiedSkill (attackSkillID)) && (enemyUnit.getModifiedSkillValue (attackSkillID) != null) &&
++				(enemyUnit.getModifiedSkillValue (attackSkillID) > 0) &&
++				((!CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK.equals (attackSkillID)) || (enemyUnit.getRangedAttackType () != null)))
++			{
++				// Immunities that only boost our defence still count, e.g. Weapon Immunity gives 10 defence against normal weapons
++				final DamageType damageType = getDamageTypeUtils ().determineSkillDamageType (enemyUnit, attackSkillID, db);
++				if (damageType.getDamageTypeImmunity ().stream ().noneMatch (i -> xu.hasModifiedSkill (i.getUnitSkillID ())))
++					result = true;
++			}
++		
++		return result;
++	}
++	
+ 	/**
+ 	 * @return expandUnitDetails method
+ 	 */
+@@ -132,4 +195,20 @@ public final class CombatFleeUtilsImpl implements CombatFleeUtils
+ 	{
+ 		expandUnitDetails = e;
+ 	}
++
++	/**
++	 * @return Damage type utils
++	 */
++	public final DamageTypeUtils getDamageTypeUtils ()
++	{
++		return damageTypeUtils;
++	}
++
++	/**
++	 * @param utils Damage type utils
++	 */
++	public final void setDamageTypeUtils (final DamageTypeUtils utils)
++	{
++		damageTypeUtils = utils;
++	}
+ }
+\ No newline at end of file
+diff --git a/Common/src/main/java/momime/common/utils/DamageTypeUtils.java b/Common/src/main/java/momime/common/utils/DamageTypeUtils.java
+new file mode 100644
+index 00000000..487a9c98
+--- /dev/null
++++ b/Common/src/main/java/momime/common/utils/DamageTypeUtils.java
+@@ -0,0 +1,23 @@
++package momime.common.utils;
++
++import momime.common.MomException;
++import momime.common.database.CommonDatabase;
++import momime.common.database.DamageType;
++import momime.common.database.RecordNotFoundException;
++
++/**
++ * Methods for deciding the damage type of attacks
++ */
++public interface DamageTypeUtils
++{
++	/**
++	 * @param attacker Unit making the attack
++	 * @param attackSkillID The skill being used to attack
++	 * @param db Lookup lists built over the XML database
++	 * @return Damage type dealt by this kind of unit skill
++	 * @throws RecordNotFoundException If one of the expected items can't be found in the DB
++	 * @throws MomException If there is an error in the game logic
++	 */
++	public DamageType determineSkillDamageType (final ExpandedUnitDetails attacker, final String attackSkillID, final CommonDatabase db)
++		throws RecordNotFoundException, MomException;
++}
+diff --git a/Common/src/main/java/momime/common/utils/DamageTypeUtilsImpl.java b/Common/src/main/java/momime/common/utils/DamageTypeUtilsImpl.java
+new file mode 100644
+index 00000000..7e815082
+--- /dev/null
++++ b/Common/src/main/java/momime/common/utils/DamageTypeUtilsImpl.java
+@@ -0,0 +1,69 @@
++package momime.common.utils;
++
++import java.util.Iterator;
++
++import momime.common.MomException;
++import momime.common.database.CommonDatabase;
++import momime.common.database.CommonDatabaseConstants;
++import momime.common.database.DamageType;
++import momime.common.database.Pick;
++import momime.common.database.RecordNotFoundException;
++import momime.common.database.UnitSkillEx;
++
++/**
++ * Methods for deciding the damage type of attacks
++ */
++public final class DamageTypeUtilsImpl implements DamageTypeUtils
++{
++	/**
++	 * @param attacker Unit making the attack
++	 * @param attackSkillID The skill being used to attack
++	 * @param db Lookup lists built over the XML database
++	 * @return Damage type dealt by this kind of unit skill
++	 * @throws RecordNotFoundException If one of the expected items can't be found in the DB
++	 * @throws MomException If there is an error in the game logic
++	 */
++	@Override
++	public final DamageType determineSkillDamageType (final ExpandedUnitDetails attacker, final String attackSkillID, final CommonDatabase db)
++		throws RecordNotFoundException, MomException
++	{
++		// Look up basic damage type of skill - if it is the ranged attack skill, then the base damage type comes from the RAT instead
++		final String damageTypeID;
++		if (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK.equals (attackSkillID))
++			damageTypeID = attacker.getRangedAttackType ().getDamageTypeID ();
++		else
++			damageTypeID = db.findUnitSkill (attackSkillID, "determineSkillDamageType").getDamageTypeID ();
++		
++		DamageType damageType = db.findDamageType (damageTypeID, "determineSkillDamageType");
++		
++		// Does it have an enhanced version?
++		if (damageType.getEnhancedVersion () != null)
++		{
++			// Do we have a unit type or weapon grade that grants the enhanced version?
++			// Simply being a hero, chaos channeled unit or undead makes attacks negate Weapon Immunity
++			final Pick magicRealm = attacker.getModifiedUnitMagicRealmLifeformType ();
++			boolean enhanced = (magicRealm.isEnhancesDamageType () != null) && (magicRealm.isEnhancesDamageType ());
++			
++			// Any weapon grade other than normal weapons also negate Weapon Immunity
++			if ((!enhanced) && (attacker.getWeaponGrade () != null))
++				enhanced = attacker.getWeaponGrade ().isEnhancesDamageType ();
++			
++			// Lastly check for any skills that negate Weapon Immunity, e.g. Eldritch Weapon
++			if (!enhanced)
++			{
++				final Iterator<String> iter = attacker.listModifiedSkillIDs ().iterator ();
++				while ((!enhanced) && (iter.hasNext ()))
++				{
++					final UnitSkillEx unitSkill = db.findUnitSkill (iter.next (), "determineSkillDamageType");
++					if ((unitSkill.isEnhancesDamageType () != null) && (unitSkill.isEnhancesDamageType ()))
++						enhanced = true;
++				}
++			}
++			
++			if (enhanced)
++				damageType = db.findDamageType (damageType.getEnhancedVersion (), "determineSkillDamageType-E");
++		}
++		
++		return damageType;
++	}
++}
+diff --git a/Common/src/main/resources/momime.common.spring/momime-common-beans.xml b/Common/src/main/resources/momime.common.spring/momime-common-beans.xml
+index 9d7a3ed6..88484c12 100644
+--- a/Common/src/main/resources/momime.common.spring/momime-common-beans.xml
++++ b/Common/src/main/resources/momime.common.spring/momime-common-beans.xml
+@@ -442,8 +442,11 @@
+ 		<property name="knownWizardUtils" ref="knownWizardUtils" />
+ 	</bean>
+ 	
++	<bean id="damageTypeUtils" class="momime.common.utils.DamageTypeUtilsImpl" />
++	
+ 	<bean id="combatFleeUtils" class="momime.common.utils.CombatFleeUtilsImpl">
+ 		<property name="expandUnitDetails" ref="expandUnitDetails" />
++		<property name="damageTypeUtils" ref="damageTypeUtils" />
+ 	</bean>
+ 	
+ </beans>
+\ No newline at end of file
+diff --git a/Common/src/test/java/momime/common/utils/TestDamageTypeUtilsImpl.java b/Common/src/test/java/momime/common/utils/TestDamageTypeUtilsImpl.java
+new file mode 100644
+index 00000000..6ec95b8f
+--- /dev/null
++++ b/Common/src/test/java/momime/common/utils/TestDamageTypeUtilsImpl.java
+@@ -0,0 +1,338 @@
++package momime.common.utils;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertSame;
++import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.when;
++
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.junit.jupiter.MockitoExtension;
++
++import momime.common.database.CommonDatabase;
++import momime.common.database.CommonDatabaseConstants;
++import momime.common.database.DamageType;
++import momime.common.database.DamageTypeImmunity;
++import momime.common.database.Pick;
++import momime.common.database.RangedAttackTypeEx;
++import momime.common.database.UnitEx;
++import momime.common.database.UnitSkillEx;
++import momime.common.database.WeaponGrade;
++
++/**
++ * Tests the DamageTypeUtilsImpl class
++ */
++@ExtendWith(MockitoExtension.class)
++public final class TestDamageTypeUtilsImpl
++{
++	/**
++	 * Tests the determineSkillDamageType method on the regular melee skill with basic weapons
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testDetermineSkillDamageType_Melee_BasicWeapons () throws Exception
++	{
++		// Mock database
++		final CommonDatabase db = mock (CommonDatabase.class);
++		
++		final UnitEx unitDef = new UnitEx ();
++		unitDef.setUnitMagicRealm ("LTN");
++		
++		final Pick magicRealm = new Pick ();
++		
++		final UnitSkillEx melee = new UnitSkillEx ();
++		melee.setDamageTypeID ("DT01");
++		when (db.findUnitSkill (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "determineSkillDamageType")).thenReturn (melee);
++		
++		final WeaponGrade weaponGrade = new WeaponGrade ();
++		weaponGrade.setEnhancesDamageType (false);
++
++		// Damage types
++		final DamageType damageType = new DamageType ();
++		damageType.setEnhancedVersion ("DT02");
++		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
++		
++		// Unit making the attack
++		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
++		when (attacker.getWeaponGrade ()).thenReturn (weaponGrade);
++		when (attacker.getModifiedUnitMagicRealmLifeformType ()).thenReturn (magicRealm);
++
++		// Set up object to test
++		final DamageTypeUtilsImpl calc = new DamageTypeUtilsImpl ();
++		
++		// Run method
++		assertSame (damageType, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, db));
++	}
++	
++	/**
++	 * Tests the determineSkillDamageType method on a hero unit, who automatically do enhanced damage which bypasses Weapon Immunity
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testDetermineSkillDamageType_Melee_Hero () throws Exception
++	{
++		// Mock database
++		final CommonDatabase db = mock (CommonDatabase.class);
++		
++		final UnitEx unitDef = new UnitEx ();
++		unitDef.setUnitMagicRealm ("LTH");
++		
++		final Pick magicRealm = new Pick ();
++		magicRealm.setEnhancesDamageType (true);
++		
++		final UnitSkillEx melee = new UnitSkillEx ();
++		melee.setDamageTypeID ("DT01");
++		when (db.findUnitSkill (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "determineSkillDamageType")).thenReturn (melee);
++		
++		final WeaponGrade weaponGrade = new WeaponGrade ();
++		weaponGrade.setEnhancesDamageType (false);
++
++		// Damage types
++		final DamageType damageType = new DamageType ();
++		damageType.setEnhancedVersion ("DT02");
++		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
++		
++		final DamageType enhanced = new DamageType ();
++		when (db.findDamageType ("DT02", "determineSkillDamageType-E")).thenReturn (enhanced);
++		
++		// Unit making the attack
++		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
++		when (attacker.getModifiedUnitMagicRealmLifeformType ()).thenReturn (magicRealm);
++		
++		// Set up object to test
++		final DamageTypeUtilsImpl calc = new DamageTypeUtilsImpl ();
++		
++		// Run method
++		assertSame (enhanced, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, db));
++	}
++	
++	/**
++	 * Tests the determineSkillDamageType method on the regular melee skill with a better weapon grade
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testDetermineSkillDamageType_Melee_WeaponGrade () throws Exception
++	{
++		// Mock database
++		final CommonDatabase db = mock (CommonDatabase.class);
++		
++		final UnitEx unitDef = new UnitEx ();
++		unitDef.setUnitMagicRealm ("LTN");
++		
++		final Pick magicRealm = new Pick ();
++		
++		final UnitSkillEx melee = new UnitSkillEx ();
++		melee.setDamageTypeID ("DT01");
++		when (db.findUnitSkill (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "determineSkillDamageType")).thenReturn (melee);
++		
++		final WeaponGrade weaponGrade = new WeaponGrade ();
++		weaponGrade.setEnhancesDamageType (true);
++
++		// Damage types
++		final DamageType damageType = new DamageType ();
++		damageType.setEnhancedVersion ("DT02");
++		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
++		
++		final DamageType enhanced = new DamageType ();
++		when (db.findDamageType ("DT02", "determineSkillDamageType-E")).thenReturn (enhanced);
++		
++		// Unit making the attack
++		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
++		when (attacker.getWeaponGrade ()).thenReturn (weaponGrade);
++		when (attacker.getModifiedUnitMagicRealmLifeformType ()).thenReturn (magicRealm);
++
++		// Set up object to test
++		final DamageTypeUtilsImpl calc = new DamageTypeUtilsImpl ();
++		
++		// Run method
++		assertSame (enhanced, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, db));
++	}
++	
++	/**
++	 * Tests the determineSkillDamageType method on a special skill (i.e. one that doesn't have an enhanced version) with a better weapon grade
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testDetermineSkillDamageType_Special_WeaponGrade () throws Exception
++	{
++		// Mock database
++		final CommonDatabase db = mock (CommonDatabase.class);
++		
++		final UnitEx unitDef = new UnitEx ();
++		unitDef.setUnitMagicRealm ("LTN");
++		
++		final UnitSkillEx melee = new UnitSkillEx ();
++		melee.setDamageTypeID ("DT01");
++		when (db.findUnitSkill (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "determineSkillDamageType")).thenReturn (melee);
++		
++		final WeaponGrade weaponGrade = new WeaponGrade ();
++		weaponGrade.setEnhancesDamageType (true);
++
++		// Damage types
++		final DamageType damageType = new DamageType ();
++		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
++		
++		// Unit making the attack
++		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
++		
++		// Set up object to test
++		final DamageTypeUtilsImpl calc = new DamageTypeUtilsImpl ();
++		
++		// Run method
++		assertSame (damageType, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, db));
++	}
++	
++	/**
++	 * Tests the determineSkillDamageType method on a ranged attack with basic weapons
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testDetermineSkillDamageType_Ranged_BasicWeapons () throws Exception
++	{
++		// Mock database
++		final CommonDatabase db = mock (CommonDatabase.class);
++		
++		final UnitEx unitDef = new UnitEx ();
++		unitDef.setUnitMagicRealm ("LTN");
++		unitDef.setRangedAttackType ("RAT01");
++		
++		final Pick magicRealm = new Pick ();
++		
++		final RangedAttackTypeEx rat = new RangedAttackTypeEx ();
++		rat.setDamageTypeID ("DT01");
++		
++		final WeaponGrade weaponGrade = new WeaponGrade ();
++		weaponGrade.setEnhancesDamageType (false);
++
++		// Damage types
++		final DamageType damageType = new DamageType ();
++		damageType.setEnhancedVersion ("DT02");
++		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
++		
++		// Unit making the attack
++		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
++		when (attacker.getWeaponGrade ()).thenReturn (weaponGrade);
++		when (attacker.getModifiedUnitMagicRealmLifeformType ()).thenReturn (magicRealm);
++		when (attacker.getRangedAttackType ()).thenReturn (rat);
++		
++		// Set up object to test
++		final DamageTypeUtilsImpl calc = new DamageTypeUtilsImpl ();
++		
++		// Run method
++		assertSame (damageType, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK, db));
++	}
++	
++	/**
++	 * Tests the determineSkillDamageType method on a ranged attack from a hero unit, who automatically do enhanced damage which bypasses Weapon Immunity
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testDetermineSkillDamageType_Ranged_Hero () throws Exception
++	{
++		// Mock database
++		final CommonDatabase db = mock (CommonDatabase.class);
++		
++		final Pick magicRealm = new Pick ();
++		magicRealm.setEnhancesDamageType (true);
++		
++		final RangedAttackTypeEx rat = new RangedAttackTypeEx ();
++		rat.setDamageTypeID ("DT01");
++		
++		// Damage types
++		final DamageType damageType = new DamageType ();
++		damageType.setEnhancedVersion ("DT02");
++		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
++		
++		final DamageType enhanced = new DamageType ();
++		when (db.findDamageType ("DT02", "determineSkillDamageType-E")).thenReturn (enhanced);
++		
++		// Unit making the attack
++		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
++		when (attacker.getModifiedUnitMagicRealmLifeformType ()).thenReturn (magicRealm);
++		when (attacker.getRangedAttackType ()).thenReturn (rat);
++		
++		// Set up object to test
++		final DamageTypeUtilsImpl calc = new DamageTypeUtilsImpl ();
++		
++		// Run method
++		assertSame (enhanced, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK, db));
++	}
++	
++	/**
++	 * Tests the determineSkillDamageType method on a ranged attack with a better weapon grade
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testDetermineSkillDamageType_Ranged_WeaponGrade () throws Exception
++	{
++		// Mock database
++		final CommonDatabase db = mock (CommonDatabase.class);
++		
++		final UnitEx unitDef = new UnitEx ();
++		unitDef.setUnitMagicRealm ("LTN");
++		unitDef.setRangedAttackType ("RAT01");
++		
++		final Pick magicRealm = new Pick ();
++		
++		final RangedAttackTypeEx rat = new RangedAttackTypeEx ();
++		rat.setDamageTypeID ("DT01");
++		
++		final WeaponGrade weaponGrade = new WeaponGrade ();
++		weaponGrade.setEnhancesDamageType (true);
++
++		// Damage types
++		final DamageType damageType = new DamageType ();
++		damageType.setEnhancedVersion ("DT02");
++		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
++		
++		final DamageType enhanced = new DamageType ();
++		when (db.findDamageType ("DT02", "determineSkillDamageType-E")).thenReturn (enhanced);
++		
++		// Unit making the attack
++		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
++		when (attacker.getWeaponGrade ()).thenReturn (weaponGrade);
++		when (attacker.getModifiedUnitMagicRealmLifeformType ()).thenReturn (magicRealm);
++		when (attacker.getRangedAttackType ()).thenReturn (rat);
++		
++		// Set up object to test
++		final DamageTypeUtilsImpl calc = new DamageTypeUtilsImpl ();
++		
++		// Run method
++		assertSame (enhanced, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK, db));
++	}
++	
++	/**
++	 * Tests the determineSkillDamageType method on a magic ranged attack (i.e. one that has no enhanced version)
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testDetermineSkillDamageType_Ranged_Magic () throws Exception
++	{
++		// Mock database
++		final CommonDatabase db = mock (CommonDatabase.class);
++		
++		final UnitEx unitDef = new UnitEx ();
++		unitDef.setUnitMagicRealm ("LTN");
++		unitDef.setRangedAttackType ("RAT01");
++		
++		final RangedAttackTypeEx rat = new RangedAttackTypeEx ();
++		rat.setDamageTypeID ("DT01");
++		
++		final WeaponGrade weaponGrade = new WeaponGrade ();
++		weaponGrade.setEnhancesDamageType (true);
++
++		// Damage types
++		final DamageType damageType = new DamageType ();
++		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
++		
++		// Unit making the attack
++		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
++		when (attacker.getRangedAttackType ()).thenReturn (rat);
++		
++		// Set up object to test
++		final DamageTypeUtilsImpl calc = new DamageTypeUtilsImpl ();
++		
++		// Run method
++		assertSame (damageType, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK, db));
++	}
++}
+diff --git a/Server/src/external/resources/momime.server.database/Original Master of Magic 1.31 rules.momime.xml b/Server/src/external/resources/momime.server.database/Original Master of Magic 1.31 rules.momime.xml
+index 23beac8c..707eda5b 100644
+--- a/Server/src/external/resources/momime.server.database/Original Master of Magic 1.31 rules.momime.xml	
++++ b/Server/src/external/resources/momime.server.database/Original Master of Magic 1.31 rules.momime.xml	
+@@ -17851,7 +17851,6 @@ A darkened icon represents a minus, for example from a curse type spell.</text>
+         <standActionID>STAND</standActionID>
+         <moveActionID>WALK</moveActionID>
+         <unitSkillCombatColour>7FFFFFFF</unitSkillCombatColour>
+-        <allowsEasilyFleeingCombat>true</allowsEasilyFleeingCombat>
+         <negatedBySkill negatedBySkillID="IS36">
+             <negatedByUnitID>O</negatedByUnitID>
+         </negatedBySkill>
+@@ -20563,7 +20562,6 @@ Thrown weapons are available in a number of weapon grades which confer improved
+         <standActionID>STAND</standActionID>
+         <moveActionID>WALK</moveActionID>
+         <unitSkillCombatColour>7FFFFFFF</unitSkillCombatColour>
+-        <allowsEasilyFleeingCombat>true</allowsEasilyFleeingCombat>
+         <grantsSkill>US008</grantsSkill>
+         <negatedBySkill negatedBySkillID="IS36">
+             <negatedByUnitID>O</negatedByUnitID>
+@@ -21215,7 +21213,6 @@ Thrown weapons are available in a number of weapon grades which confer improved
+         <standActionID>STAND</standActionID>
+         <moveActionID>WALK</moveActionID>
+         <unitSkillCombatColour>7FFFFFFF</unitSkillCombatColour>
+-        <allowsEasilyFleeingCombat>true</allowsEasilyFleeingCombat>
+         <grantsSkill>US008</grantsSkill>
+     </unitSkill>
+     <unitSkill unitSkillID="SC005">
+diff --git a/Server/src/main/java/momime/server/calculations/DamageTypeCalculationsImpl.java b/Server/src/main/java/momime/server/calculations/DamageTypeCalculationsImpl.java
+index 705f0db6..b40ff3a1 100644
+--- a/Server/src/main/java/momime/server/calculations/DamageTypeCalculationsImpl.java
++++ b/Server/src/main/java/momime/server/calculations/DamageTypeCalculationsImpl.java
+@@ -1,6 +1,5 @@
+ package momime.server.calculations;
+ 
+-import java.util.Iterator;
+ import java.util.List;
+ 
+ import com.ndg.map.coordinates.MapCoordinates3DEx;
+@@ -10,13 +9,12 @@ import momime.common.database.CommonDatabase;
+ import momime.common.database.CommonDatabaseConstants;
+ import momime.common.database.DamageType;
+ import momime.common.database.DamageTypeImmunity;
+-import momime.common.database.Pick;
+ import momime.common.database.RecordNotFoundException;
+-import momime.common.database.UnitSkillEx;
+ import momime.common.messages.MapAreaOfCombatTiles;
+ import momime.common.messages.MemoryBuilding;
+ import momime.common.messages.MomCombatTile;
+ import momime.common.utils.CombatMapUtils;
++import momime.common.utils.DamageTypeUtils;
+ import momime.common.utils.ExpandedUnitDetails;
+ import momime.common.utils.UnitUtils;
+ 
+@@ -31,6 +29,9 @@ public final class DamageTypeCalculationsImpl implements DamageTypeCalculations
+ 	/** Combat map utils */
+ 	private CombatMapUtils combatMapUtils;
+ 	
++	/** Damage type utils */
++	private DamageTypeUtils damageTypeUtils;
++	
+ 	/**
+ 	 * @param attacker Unit making the attack
+ 	 * @param attackSkillID The skill being used to attack
+@@ -43,44 +44,7 @@ public final class DamageTypeCalculationsImpl implements DamageTypeCalculations
+ 	public final DamageType determineSkillDamageType (final ExpandedUnitDetails attacker, final String attackSkillID, final CommonDatabase db)
+ 		throws RecordNotFoundException, MomException
+ 	{
+-		// Look up basic damage type of skill - if it is the ranged attack skill, then the base damage type comes from the RAT instead
+-		final String damageTypeID;
+-		if (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK.equals (attackSkillID))
+-			damageTypeID = attacker.getRangedAttackType ().getDamageTypeID ();
+-		else
+-			damageTypeID = db.findUnitSkill (attackSkillID, "determineSkillDamageType").getDamageTypeID ();
+-		
+-		DamageType damageType = db.findDamageType (damageTypeID, "determineSkillDamageType");
+-		
+-		// Does it have an enhanced version?
+-		if (damageType.getEnhancedVersion () != null)
+-		{
+-			// Do we have a unit type or weapon grade that grants the enhanced version?
+-			// Simply being a hero, chaos channeled unit or undead makes attacks negate Weapon Immunity
+-			final Pick magicRealm = attacker.getModifiedUnitMagicRealmLifeformType ();
+-			boolean enhanced = (magicRealm.isEnhancesDamageType () != null) && (magicRealm.isEnhancesDamageType ());
+-			
+-			// Any weapon grade other than normal weapons also negate Weapon Immunity
+-			if ((!enhanced) && (attacker.getWeaponGrade () != null))
+-				enhanced = attacker.getWeaponGrade ().isEnhancesDamageType ();
+-			
+-			// Lastly check for any skills that negate Weapon Immunity, e.g. Eldritch Weapon
+-			if (!enhanced)
+-			{
+-				final Iterator<String> iter = attacker.listModifiedSkillIDs ().iterator ();
+-				while ((!enhanced) && (iter.hasNext ()))
+-				{
+-					final UnitSkillEx unitSkill = db.findUnitSkill (iter.next (), "determineSkillDamageType");
+-					if ((unitSkill.isEnhancesDamageType () != null) && (unitSkill.isEnhancesDamageType ()))
+-						enhanced = true;
+-				}
+-			}
+-			
+-			if (enhanced)
+-				damageType = db.findDamageType (damageType.getEnhancedVersion (), "determineSkillDamageType-E");
+-		}
+-		
+-		return damageType;
++		return getDamageTypeUtils ().determineSkillDamageType (attacker, attackSkillID, db);
+ 	}
+ 	
+ 	/**
+@@ -167,4 +131,20 @@ public final class DamageTypeCalculationsImpl implements DamageTypeCalculations
+ 	{
+ 		combatMapUtils = proc;
+ 	}
++
++	/**
++	 * @return Damage type utils
++	 */
++	public final DamageTypeUtils getDamageTypeUtils ()
++	{
++		return damageTypeUtils;
++	}
++
++	/**
++	 * @param utils Damage type utils
++	 */
++	public final void setDamageTypeUtils (final DamageTypeUtils utils)
++	{
++		damageTypeUtils = utils;
++	}
+ }
+\ No newline at end of file
+diff --git a/Server/src/main/resources/momime.server.spring/momime-server-beans.xml b/Server/src/main/resources/momime.server.spring/momime-server-beans.xml
+index 44676005..12b5d04e 100644
+--- a/Server/src/main/resources/momime.server.spring/momime-server-beans.xml
++++ b/Server/src/main/resources/momime.server.spring/momime-server-beans.xml
+@@ -559,6 +559,7 @@ http://www.springframework.org/schema/context http://www.springframework.org/sch
+ 	<bean id="damageTypeCalculations" class="momime.server.calculations.DamageTypeCalculationsImpl">
+ 		<property name="unitUtils" ref="unitUtils" />
+ 		<property name="combatMapUtils" ref="combatMapUtils" />
++		<property name="damageTypeUtils" ref="damageTypeUtils" />
+ 	</bean>
+ 
+ 	<bean id="damageCalculator" class="momime.server.calculations.DamageCalculatorImpl">
+diff --git a/Server/src/test/java/momime/server/calculations/TestCombatFleeChances.java b/Server/src/test/java/momime/server/calculations/TestCombatFleeChances.java
+new file mode 100644
+index 00000000..5c40f28d
+--- /dev/null
++++ b/Server/src/test/java/momime/server/calculations/TestCombatFleeChances.java
+@@ -0,0 +1,249 @@
++package momime.server.calculations;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.mockito.Mockito.mock;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Map;
++
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++
++import com.ndg.map.coordinates.MapCoordinates2DEx;
++import com.ndg.map.coordinates.MapCoordinates3DEx;
++import com.ndg.multiplayer.session.MultiplayerSessionUtils;
++
++import momime.common.database.CommonDatabase;
++import momime.common.database.UnitCombatSideID;
++import momime.common.messages.FogOfWarMemory;
++import momime.common.messages.MemoryMaintainedSpell;
++import momime.common.messages.MemoryUnit;
++import momime.common.messages.UnitStatusID;
++import momime.common.utils.CombatFleeChance;
++import momime.common.utils.CombatFleeUtilsImpl;
++import momime.common.utils.DamageTypeUtilsImpl;
++import momime.common.utils.ExpandUnitDetailsImpl;
++import momime.common.utils.ExpandUnitDetailsUtilsImpl;
++import momime.common.utils.ExpandedUnitDetails;
++import momime.common.utils.KnownWizardUtils;
++import momime.common.utils.MemoryCombatAreaEffectUtils;
++import momime.common.utils.UnitDetailsUtilsImpl;
++import momime.common.utils.UnitUtilsImpl;
++import momime.server.ServerTestData;
++import momime.server.utils.UnitServerUtilsImpl;
++
++/**
++ * Checks, against the real rules database, each unit's chance of fleeing from combat.
++ * Teleporting and Merging units can only be caught by other Teleporting or Merging units, and catch anyone else.  Otherwise units get away from enemies
++ * that can't fly after them, can't see them, or can't hurt them, and otherwise have to outrun them.
++ */
++public final class TestCombatFleeChances extends ServerTestData
++{
++	/** Swordsmen, a normal unit with speed 1 */
++	private final static String SWORDSMEN = "UN041";
++
++	/** Barbarian Settlers, who have no attack */
++	private final static String SETTLERS = "UN045";
++
++	/** Wolf Riders, a normal unit with speed 3 */
++	private final static String WOLF_RIDERS = "UN089";
++
++	/** Magic Spirit, Non-corporeal with speed 1 */
++	private final static String MAGIC_SPIRIT = "UN155";
++
++	/** Hell Hounds, a Chaos creature with speed 2 */
++	private final static String HELL_HOUNDS = "UN156";
++
++	/** Unicorns, which can Teleport, with speed 2 */
++	private final static String UNICORNS = "UN176";
++
++	/** Great Wyrm, which can Merge */
++	private final static String GREAT_WYRM = "UN190";
++
++	/** Wraith Form spell */
++	private final static String WRAITH_FORM = "SP181";
++
++	/** Wraith Form skill */
++	private final static String WRAITH_FORM_SKILL = "SS181";
++
++	/** Magic weapons from an Alchemists' Guild */
++	private final static int MAGIC_WEAPONS = 1;
++
++	/** Player trying to flee */
++	private final static int OUR_PLAYER_ID = 1;
++
++	/** Player we're in combat with */
++	private final static int ENEMY_PLAYER_ID = 2;
++
++	/** Where the combat is */
++	private final static MapCoordinates3DEx COMBAT_LOCATION = new MapCoordinates3DEx (20, 10, 0);
++
++	/** Real database */
++	private CommonDatabase db;
++
++	/** Knowledge with the units and spells in */
++	private FogOfWarMemory fow;
++
++	/** Creates units */
++	private UnitServerUtilsImpl unitServerUtils;
++
++	/** Object being tested */
++	private CombatFleeUtilsImpl fleeUtils;
++
++	/** Next unit URN */
++	private int nextUnitURN;
++
++	/**
++	 * Sets up the real database and the objects to test
++	 * @throws Exception If there is a problem
++	 */
++	@BeforeEach
++	public final void setUp () throws Exception
++	{
++		db = loadServerDatabase ();
++
++		final UnitDetailsUtilsImpl unitDetailsUtils = new UnitDetailsUtilsImpl ();
++		unitDetailsUtils.setMemoryCombatAreaEffectUtils (mock (MemoryCombatAreaEffectUtils.class));
++		
++		// The units' owners don't matter, as long as they're different players
++		unitDetailsUtils.setMultiplayerSessionUtils (mock (MultiplayerSessionUtils.class));
++		unitDetailsUtils.setKnownWizardUtils (mock (KnownWizardUtils.class));
++
++		final UnitUtilsImpl unitUtils = new UnitUtilsImpl ();
++
++		final ExpandUnitDetailsUtilsImpl expandUnitDetailsUtils = new ExpandUnitDetailsUtilsImpl ();
++		expandUnitDetailsUtils.setUnitDetailsUtils (unitDetailsUtils);
++		expandUnitDetailsUtils.setUnitUtils (unitUtils);
++
++		final ExpandUnitDetailsImpl expand = new ExpandUnitDetailsImpl ();
++		expand.setExpandUnitDetailsUtils (expandUnitDetailsUtils);
++		expand.setUnitUtils (unitUtils);
++
++		unitServerUtils = new UnitServerUtilsImpl ();
++		unitServerUtils.setExpandUnitDetails (expand);
++		unitServerUtils.setUnitUtils (unitUtils);
++
++		fleeUtils = new CombatFleeUtilsImpl ();
++		fleeUtils.setExpandUnitDetails (expand);
++		fleeUtils.setDamageTypeUtils (new DamageTypeUtilsImpl ());
++	}
++
++	/**
++	 * @param unitID Unit to put in the combat
++	 * @param playerID Who owns it
++	 * @param weaponGrade Weapon grade
++	 * @param spellID Spell to cast on it; null for none
++	 * @param unitSkillID Skill the spell grants; null for none
++	 * @return New unit, added to fow
++	 * @throws Exception If there is a problem
++	 */
++	private final MemoryUnit createUnit (final String unitID, final int playerID, final int weaponGrade, final String spellID, final String unitSkillID)
++		throws Exception
++	{
++		nextUnitURN++;
++		final MemoryUnit unit = unitServerUtils.createMemoryUnit (unitID, nextUnitURN, weaponGrade, 0, db);
++		unit.setOwningPlayerID (playerID);
++		unit.setStatus (UnitStatusID.ALIVE);
++		unit.setCombatLocation (COMBAT_LOCATION);
++		unit.setCombatPosition (new MapCoordinates2DEx (nextUnitURN, 5));
++		unit.setCombatHeading (1);
++		unit.setCombatSide ((playerID == OUR_PLAYER_ID) ? UnitCombatSideID.DEFENDER : UnitCombatSideID.ATTACKER);
++		fow.getUnit ().add (unit);
++
++		if (spellID != null)
++		{
++			final MemoryMaintainedSpell spell = new MemoryMaintainedSpell ();
++			spell.setSpellID (spellID);
++			spell.setUnitSkillID (unitSkillID);
++			spell.setUnitURN (unit.getUnitURN ());
++			fow.getMaintainedSpell ().add (spell);
++		}
++
++		return unit;
++	}
++
++	/**
++	 * @param ourUnitID Unit trying to flee
++	 * @param ourSpellID Spell cast on it; null for none
++	 * @param ourUnitSkillID Skill the spell grants; null for none
++	 * @param enemyUnitID Unit it is fleeing from
++	 * @param enemyWeaponGrade Enemy unit's weapon grade
++	 * @return Our unit's chance of fleeing
++	 * @throws Exception If there is a problem
++	 */
++	private final CombatFleeChance chance (final String ourUnitID, final String ourSpellID, final String ourUnitSkillID,
++		final String enemyUnitID, final int enemyWeaponGrade) throws Exception
++	{
++		fow = new FogOfWarMemory ();
++		createUnit (ourUnitID, OUR_PLAYER_ID, 0, ourSpellID, ourUnitSkillID);
++		createUnit (enemyUnitID, ENEMY_PLAYER_ID, enemyWeaponGrade, null, null);
++
++		final Map<CombatFleeChance, List<ExpandedUnitDetails>> chances = fleeUtils.determineChanceOfFleeing
++			(COMBAT_LOCATION, OUR_PLAYER_ID, new ArrayList<> (), fow, db);
++
++		assertEquals (1, chances.values ().stream ().mapToInt (l -> l.size ()).sum ());
++		return chances.keySet ().iterator ().next ();
++	}
++
++	/**
++	 * Teleporting and Merging units get away from anyone who can't teleport or merge, and have a chance to get away from those who can, whatever their speeds
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testTeleportingAndMerging () throws Exception
++	{
++		assertEquals (CombatFleeChance.EASILY_FLEE, chance (UNICORNS, null, null, HELL_HOUNDS, 0));
++		assertEquals (CombatFleeChance.EASILY_FLEE, chance (GREAT_WYRM, null, null, HELL_HOUNDS, 0));
++		assertEquals (CombatFleeChance.CHANCE_TO_FLEE, chance (UNICORNS, null, null, GREAT_WYRM, 0));
++		assertEquals (CombatFleeChance.CHANCE_TO_FLEE, chance (GREAT_WYRM, null, null, UNICORNS, 0));
++		assertEquals (CombatFleeChance.CHANCE_TO_FLEE, chance (UNICORNS, null, null, UNICORNS, 0));
++	}
++
++	/**
++	 * Non-corporeal units have to outrun the enemy like anyone else
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testNonCorporeal () throws Exception
++	{
++		assertEquals (CombatFleeChance.CHANCE_TO_FLEE, chance (MAGIC_SPIRIT, null, null, SWORDSMEN, 0));
++		assertEquals (CombatFleeChance.CANNOT_FLEE, chance (MAGIC_SPIRIT, null, null, HELL_HOUNDS, 0));
++	}
++
++	/**
++	 * Wraith Form units get away from enemies that can't get through Weapon Immunity, but have to outrun those that can
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testWraithForm () throws Exception
++	{
++		assertEquals (CombatFleeChance.EASILY_FLEE, chance (SWORDSMEN, WRAITH_FORM, WRAITH_FORM_SKILL, SWORDSMEN, 0));
++		assertEquals (CombatFleeChance.CHANCE_TO_FLEE, chance (SWORDSMEN, WRAITH_FORM, WRAITH_FORM_SKILL, SWORDSMEN, MAGIC_WEAPONS));
++		assertEquals (CombatFleeChance.CANNOT_FLEE, chance (SWORDSMEN, WRAITH_FORM, WRAITH_FORM_SKILL, HELL_HOUNDS, 0));
++	}
++
++	/**
++	 * Normal units have to outrun the enemy, unless it has no way to hurt them
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testNormalUnits () throws Exception
++	{
++		assertEquals (CombatFleeChance.CHANCE_TO_FLEE, chance (SWORDSMEN, null, null, SWORDSMEN, 0));
++		assertEquals (CombatFleeChance.CANNOT_FLEE, chance (SWORDSMEN, null, null, HELL_HOUNDS, 0));
++		assertEquals (CombatFleeChance.EASILY_FLEE, chance (SWORDSMEN, null, null, SETTLERS, 0));
++	}
++
++	/**
++	 * Teleporting and Merging units catch anyone who can't teleport or merge, even faster units
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testCaughtByTeleportingAndMerging () throws Exception
++	{
++		assertEquals (CombatFleeChance.EASILY_FLEE, chance (WOLF_RIDERS, null, null, HELL_HOUNDS, 0));
++		assertEquals (CombatFleeChance.CANNOT_FLEE, chance (WOLF_RIDERS, null, null, UNICORNS, 0));
++		assertEquals (CombatFleeChance.CANNOT_FLEE, chance (MAGIC_SPIRIT, null, null, UNICORNS, 0));
++	}
++}
+diff --git a/Server/src/test/java/momime/server/calculations/TestDamageTypeCalculationsImpl.java b/Server/src/test/java/momime/server/calculations/TestDamageTypeCalculationsImpl.java
+index 94ee237a..240573ed 100644
+--- a/Server/src/test/java/momime/server/calculations/TestDamageTypeCalculationsImpl.java
++++ b/Server/src/test/java/momime/server/calculations/TestDamageTypeCalculationsImpl.java
+@@ -26,317 +26,6 @@ import momime.common.utils.ExpandedUnitDetails;
+ @ExtendWith(MockitoExtension.class)
+ public final class TestDamageTypeCalculationsImpl
+ {
+-	/**
+-	 * Tests the determineSkillDamageType method on the regular melee skill with basic weapons
+-	 * @throws Exception If there is a problem
+-	 */
+-	@Test
+-	public final void testDetermineSkillDamageType_Melee_BasicWeapons () throws Exception
+-	{
+-		// Mock database
+-		final CommonDatabase db = mock (CommonDatabase.class);
+-		
+-		final UnitEx unitDef = new UnitEx ();
+-		unitDef.setUnitMagicRealm ("LTN");
+-		
+-		final Pick magicRealm = new Pick ();
+-		
+-		final UnitSkillEx melee = new UnitSkillEx ();
+-		melee.setDamageTypeID ("DT01");
+-		when (db.findUnitSkill (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "determineSkillDamageType")).thenReturn (melee);
+-		
+-		final WeaponGrade weaponGrade = new WeaponGrade ();
+-		weaponGrade.setEnhancesDamageType (false);
+-
+-		// Damage types
+-		final DamageType damageType = new DamageType ();
+-		damageType.setEnhancedVersion ("DT02");
+-		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
+-		
+-		// Unit making the attack
+-		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
+-		when (attacker.getWeaponGrade ()).thenReturn (weaponGrade);
+-		when (attacker.getModifiedUnitMagicRealmLifeformType ()).thenReturn (magicRealm);
+-
+-		// Set up object to test
+-		final DamageTypeCalculationsImpl calc = new DamageTypeCalculationsImpl ();
+-		
+-		// Run method
+-		assertSame (damageType, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, db));
+-	}
+-	
+-	/**
+-	 * Tests the determineSkillDamageType method on a hero unit, who automatically do enhanced damage which bypasses Weapon Immunity
+-	 * @throws Exception If there is a problem
+-	 */
+-	@Test
+-	public final void testDetermineSkillDamageType_Melee_Hero () throws Exception
+-	{
+-		// Mock database
+-		final CommonDatabase db = mock (CommonDatabase.class);
+-		
+-		final UnitEx unitDef = new UnitEx ();
+-		unitDef.setUnitMagicRealm ("LTH");
+-		
+-		final Pick magicRealm = new Pick ();
+-		magicRealm.setEnhancesDamageType (true);
+-		
+-		final UnitSkillEx melee = new UnitSkillEx ();
+-		melee.setDamageTypeID ("DT01");
+-		when (db.findUnitSkill (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "determineSkillDamageType")).thenReturn (melee);
+-		
+-		final WeaponGrade weaponGrade = new WeaponGrade ();
+-		weaponGrade.setEnhancesDamageType (false);
+-
+-		// Damage types
+-		final DamageType damageType = new DamageType ();
+-		damageType.setEnhancedVersion ("DT02");
+-		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
+-		
+-		final DamageType enhanced = new DamageType ();
+-		when (db.findDamageType ("DT02", "determineSkillDamageType-E")).thenReturn (enhanced);
+-		
+-		// Unit making the attack
+-		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
+-		when (attacker.getModifiedUnitMagicRealmLifeformType ()).thenReturn (magicRealm);
+-		
+-		// Set up object to test
+-		final DamageTypeCalculationsImpl calc = new DamageTypeCalculationsImpl ();
+-		
+-		// Run method
+-		assertSame (enhanced, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, db));
+-	}
+-	
+-	/**
+-	 * Tests the determineSkillDamageType method on the regular melee skill with a better weapon grade
+-	 * @throws Exception If there is a problem
+-	 */
+-	@Test
+-	public final void testDetermineSkillDamageType_Melee_WeaponGrade () throws Exception
+-	{
+-		// Mock database
+-		final CommonDatabase db = mock (CommonDatabase.class);
+-		
+-		final UnitEx unitDef = new UnitEx ();
+-		unitDef.setUnitMagicRealm ("LTN");
+-		
+-		final Pick magicRealm = new Pick ();
+-		
+-		final UnitSkillEx melee = new UnitSkillEx ();
+-		melee.setDamageTypeID ("DT01");
+-		when (db.findUnitSkill (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "determineSkillDamageType")).thenReturn (melee);
+-		
+-		final WeaponGrade weaponGrade = new WeaponGrade ();
+-		weaponGrade.setEnhancesDamageType (true);
+-
+-		// Damage types
+-		final DamageType damageType = new DamageType ();
+-		damageType.setEnhancedVersion ("DT02");
+-		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
+-		
+-		final DamageType enhanced = new DamageType ();
+-		when (db.findDamageType ("DT02", "determineSkillDamageType-E")).thenReturn (enhanced);
+-		
+-		// Unit making the attack
+-		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
+-		when (attacker.getWeaponGrade ()).thenReturn (weaponGrade);
+-		when (attacker.getModifiedUnitMagicRealmLifeformType ()).thenReturn (magicRealm);
+-
+-		// Set up object to test
+-		final DamageTypeCalculationsImpl calc = new DamageTypeCalculationsImpl ();
+-		
+-		// Run method
+-		assertSame (enhanced, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, db));
+-	}
+-	
+-	/**
+-	 * Tests the determineSkillDamageType method on a special skill (i.e. one that doesn't have an enhanced version) with a better weapon grade
+-	 * @throws Exception If there is a problem
+-	 */
+-	@Test
+-	public final void testDetermineSkillDamageType_Special_WeaponGrade () throws Exception
+-	{
+-		// Mock database
+-		final CommonDatabase db = mock (CommonDatabase.class);
+-		
+-		final UnitEx unitDef = new UnitEx ();
+-		unitDef.setUnitMagicRealm ("LTN");
+-		
+-		final UnitSkillEx melee = new UnitSkillEx ();
+-		melee.setDamageTypeID ("DT01");
+-		when (db.findUnitSkill (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "determineSkillDamageType")).thenReturn (melee);
+-		
+-		final WeaponGrade weaponGrade = new WeaponGrade ();
+-		weaponGrade.setEnhancesDamageType (true);
+-
+-		// Damage types
+-		final DamageType damageType = new DamageType ();
+-		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
+-		
+-		// Unit making the attack
+-		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
+-		
+-		// Set up object to test
+-		final DamageTypeCalculationsImpl calc = new DamageTypeCalculationsImpl ();
+-		
+-		// Run method
+-		assertSame (damageType, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, db));
+-	}
+-	
+-	/**
+-	 * Tests the determineSkillDamageType method on a ranged attack with basic weapons
+-	 * @throws Exception If there is a problem
+-	 */
+-	@Test
+-	public final void testDetermineSkillDamageType_Ranged_BasicWeapons () throws Exception
+-	{
+-		// Mock database
+-		final CommonDatabase db = mock (CommonDatabase.class);
+-		
+-		final UnitEx unitDef = new UnitEx ();
+-		unitDef.setUnitMagicRealm ("LTN");
+-		unitDef.setRangedAttackType ("RAT01");
+-		
+-		final Pick magicRealm = new Pick ();
+-		
+-		final RangedAttackTypeEx rat = new RangedAttackTypeEx ();
+-		rat.setDamageTypeID ("DT01");
+-		
+-		final WeaponGrade weaponGrade = new WeaponGrade ();
+-		weaponGrade.setEnhancesDamageType (false);
+-
+-		// Damage types
+-		final DamageType damageType = new DamageType ();
+-		damageType.setEnhancedVersion ("DT02");
+-		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
+-		
+-		// Unit making the attack
+-		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
+-		when (attacker.getWeaponGrade ()).thenReturn (weaponGrade);
+-		when (attacker.getModifiedUnitMagicRealmLifeformType ()).thenReturn (magicRealm);
+-		when (attacker.getRangedAttackType ()).thenReturn (rat);
+-		
+-		// Set up object to test
+-		final DamageTypeCalculationsImpl calc = new DamageTypeCalculationsImpl ();
+-		
+-		// Run method
+-		assertSame (damageType, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK, db));
+-	}
+-	
+-	/**
+-	 * Tests the determineSkillDamageType method on a ranged attack from a hero unit, who automatically do enhanced damage which bypasses Weapon Immunity
+-	 * @throws Exception If there is a problem
+-	 */
+-	@Test
+-	public final void testDetermineSkillDamageType_Ranged_Hero () throws Exception
+-	{
+-		// Mock database
+-		final CommonDatabase db = mock (CommonDatabase.class);
+-		
+-		final Pick magicRealm = new Pick ();
+-		magicRealm.setEnhancesDamageType (true);
+-		
+-		final RangedAttackTypeEx rat = new RangedAttackTypeEx ();
+-		rat.setDamageTypeID ("DT01");
+-		
+-		// Damage types
+-		final DamageType damageType = new DamageType ();
+-		damageType.setEnhancedVersion ("DT02");
+-		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
+-		
+-		final DamageType enhanced = new DamageType ();
+-		when (db.findDamageType ("DT02", "determineSkillDamageType-E")).thenReturn (enhanced);
+-		
+-		// Unit making the attack
+-		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
+-		when (attacker.getModifiedUnitMagicRealmLifeformType ()).thenReturn (magicRealm);
+-		when (attacker.getRangedAttackType ()).thenReturn (rat);
+-		
+-		// Set up object to test
+-		final DamageTypeCalculationsImpl calc = new DamageTypeCalculationsImpl ();
+-		
+-		// Run method
+-		assertSame (enhanced, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK, db));
+-	}
+-	
+-	/**
+-	 * Tests the determineSkillDamageType method on a ranged attack with a better weapon grade
+-	 * @throws Exception If there is a problem
+-	 */
+-	@Test
+-	public final void testDetermineSkillDamageType_Ranged_WeaponGrade () throws Exception
+-	{
+-		// Mock database
+-		final CommonDatabase db = mock (CommonDatabase.class);
+-		
+-		final UnitEx unitDef = new UnitEx ();
+-		unitDef.setUnitMagicRealm ("LTN");
+-		unitDef.setRangedAttackType ("RAT01");
+-		
+-		final Pick magicRealm = new Pick ();
+-		
+-		final RangedAttackTypeEx rat = new RangedAttackTypeEx ();
+-		rat.setDamageTypeID ("DT01");
+-		
+-		final WeaponGrade weaponGrade = new WeaponGrade ();
+-		weaponGrade.setEnhancesDamageType (true);
+-
+-		// Damage types
+-		final DamageType damageType = new DamageType ();
+-		damageType.setEnhancedVersion ("DT02");
+-		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
+-		
+-		final DamageType enhanced = new DamageType ();
+-		when (db.findDamageType ("DT02", "determineSkillDamageType-E")).thenReturn (enhanced);
+-		
+-		// Unit making the attack
+-		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
+-		when (attacker.getWeaponGrade ()).thenReturn (weaponGrade);
+-		when (attacker.getModifiedUnitMagicRealmLifeformType ()).thenReturn (magicRealm);
+-		when (attacker.getRangedAttackType ()).thenReturn (rat);
+-		
+-		// Set up object to test
+-		final DamageTypeCalculationsImpl calc = new DamageTypeCalculationsImpl ();
+-		
+-		// Run method
+-		assertSame (enhanced, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK, db));
+-	}
+-	
+-	/**
+-	 * Tests the determineSkillDamageType method on a magic ranged attack (i.e. one that has no enhanced version)
+-	 * @throws Exception If there is a problem
+-	 */
+-	@Test
+-	public final void testDetermineSkillDamageType_Ranged_Magic () throws Exception
+-	{
+-		// Mock database
+-		final CommonDatabase db = mock (CommonDatabase.class);
+-		
+-		final UnitEx unitDef = new UnitEx ();
+-		unitDef.setUnitMagicRealm ("LTN");
+-		unitDef.setRangedAttackType ("RAT01");
+-		
+-		final RangedAttackTypeEx rat = new RangedAttackTypeEx ();
+-		rat.setDamageTypeID ("DT01");
+-		
+-		final WeaponGrade weaponGrade = new WeaponGrade ();
+-		weaponGrade.setEnhancesDamageType (true);
+-
+-		// Damage types
+-		final DamageType damageType = new DamageType ();
+-		when (db.findDamageType ("DT01", "determineSkillDamageType")).thenReturn (damageType);
+-		
+-		// Unit making the attack
+-		final ExpandedUnitDetails attacker = mock (ExpandedUnitDetails.class);
+-		when (attacker.getRangedAttackType ()).thenReturn (rat);
+-		
+-		// Set up object to test
+-		final DamageTypeCalculationsImpl calc = new DamageTypeCalculationsImpl ();
+-		
+-		// Run method
+-		assertSame (damageType, calc.determineSkillDamageType (attacker, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_RANGED_ATTACK, db));
+-	}
+-	
+ 	/**
+ 	 * Tests the getDefenderDefenceStrength method when no immunities are triggered
+ 	 * @throws Exception If there is a problem
