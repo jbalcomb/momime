@@ -35,8 +35,8 @@ import momime.server.utils.UnitServerUtilsImpl;
 
 /**
  * Checks, against the real rules database, each unit's chance of fleeing from combat.
- * Teleporting and Merging units can only be caught by other Teleporting or Merging units.  Anyone else gets away from enemies that can't fly after them, can't see them, or can't hurt them,
- * and otherwise has to outrun them.
+ * Teleporting and Merging units can only be caught by other Teleporting or Merging units, and catch anyone else.  Otherwise units get away from enemies
+ * that can't fly after them, can't see them, or can't hurt them, and otherwise have to outrun them.
  */
 public final class TestCombatFleeChances extends ServerTestData
 {
@@ -46,13 +46,16 @@ public final class TestCombatFleeChances extends ServerTestData
 	/** Barbarian Settlers, who have no attack */
 	private final static String SETTLERS = "UN045";
 
+	/** Wolf Riders, a normal unit with speed 3 */
+	private final static String WOLF_RIDERS = "UN089";
+
 	/** Magic Spirit, Non-corporeal with speed 1 */
 	private final static String MAGIC_SPIRIT = "UN155";
 
 	/** Hell Hounds, a Chaos creature with speed 2 */
 	private final static String HELL_HOUNDS = "UN156";
 
-	/** Unicorns, which can Teleport */
+	/** Unicorns, which can Teleport, with speed 2 */
 	private final static String UNICORNS = "UN176";
 
 	/** Great Wyrm, which can Merge */
@@ -230,5 +233,17 @@ public final class TestCombatFleeChances extends ServerTestData
 		assertEquals (CombatFleeChance.CHANCE_TO_FLEE, chance (SWORDSMEN, null, null, SWORDSMEN, 0));
 		assertEquals (CombatFleeChance.CANNOT_FLEE, chance (SWORDSMEN, null, null, HELL_HOUNDS, 0));
 		assertEquals (CombatFleeChance.EASILY_FLEE, chance (SWORDSMEN, null, null, SETTLERS, 0));
+	}
+
+	/**
+	 * Teleporting and Merging units catch anyone who can't teleport or merge, even faster units
+	 * @throws Exception If there is a problem
+	 */
+	@Test
+	public final void testCaughtByTeleportingAndMerging () throws Exception
+	{
+		assertEquals (CombatFleeChance.EASILY_FLEE, chance (WOLF_RIDERS, null, null, HELL_HOUNDS, 0));
+		assertEquals (CombatFleeChance.CANNOT_FLEE, chance (WOLF_RIDERS, null, null, UNICORNS, 0));
+		assertEquals (CombatFleeChance.CANNOT_FLEE, chance (MAGIC_SPIRIT, null, null, UNICORNS, 0));
 	}
 }

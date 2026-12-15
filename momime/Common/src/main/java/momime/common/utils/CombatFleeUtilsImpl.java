@@ -84,12 +84,14 @@ public final class CombatFleeUtilsImpl implements CombatFleeUtils
 				final ExpandedUnitDetails xu = getExpandUnitDetails ().expandUnitDetails (mu, null, null, null, players, mem, db);
 
 				// Figure out the chance of this unit fleeing.
-				// Teleporting and Merging units have effectively unlimited movement, so only another one of them can keep up.
+				// Teleporting and Merging units have effectively unlimited movement, so only another one of them can keep up,
+				// and they catch anyone who can't teleport or merge.
 				final boolean weEasilyFlee = !Collections.disjoint (xu.listBasicSkillIDs (), skillsThatAllowEasilyFleeingCombat);
 				
 				// Find the fastest enemy unit that can pursue us
 				Integer fastestEnemyUnit = null;
 				boolean enemyCanKeepUp = false;
+				boolean enemyEasilyPursues = false;
 				for (final ExpandedUnitDetails enemyUnit : enemyUnits)
 				{
 					// If we can't fly, or they can fly  AND  we're not invisible, or they can see invisible  AND  they can hurt us
@@ -100,6 +102,8 @@ public final class CombatFleeUtilsImpl implements CombatFleeUtils
 						(canHurt (enemyUnit, mu, players, mem, db)))
 					{
 						enemyCanKeepUp = true;
+						if (!Collections.disjoint (enemyUnit.listBasicSkillIDs (), skillsThatAllowEasilyFleeingCombat))
+							enemyEasilyPursues = true;
 						
 						// Is it faster?
 						if ((fastestEnemyUnit == null) || (fastestEnemyUnit < enemyUnit.getMovementSpeed ()))
@@ -112,6 +116,10 @@ public final class CombatFleeUtilsImpl implements CombatFleeUtils
 					
 					// Movement speed doesn't matter between two units that can both go anywhere
 					chance = enemyCanKeepUp ? CombatFleeChance.CHANCE_TO_FLEE : CombatFleeChance.EASILY_FLEE;
+				
+				// Can't outrun a unit that can go anywhere
+				else if (enemyEasilyPursues)
+					chance = CombatFleeChance.CANNOT_FLEE;
 				
 				// Are we faster, the same, or slower than the fastest enemy unit that can pursue us?
 				else if ((fastestEnemyUnit == null) || (fastestEnemyUnit < xu.getMovementSpeed ()))
