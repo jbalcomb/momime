@@ -11,14 +11,15 @@ Applies to: `momime` repo root (paths are `Client/...`). The test uses `UITestSu
 
 ## Cause
 
-The diplomacy text area (`frmDiplomacyText`) is 620x108, which is about 5 lines in the medium font. The server offers up to
+The diplomacy text area (`frmDiplomacyText`) is 620x108. In the medium font that's room for 6 lines. The server offers up to
 `MAXIMUM_TRADEABLE_SPELLS` = 4 spells. When the other wizard asks for one of our spells, the client shows:
 
-- the question, which takes 2 lines,
+- the question, which takes 1 or 2 lines depending on the spell's name,
 - one line per spell,
 - the refuse option last.
 
-That's 7 lines, so the 4th spell and the refuse option were cut off, leaving no way to back out.
+With a 2-line question that's 7 lines, so the refuse option is cut off, leaving no way to back out. With "Great
+Unsummoning" as the requested spell, the question takes 2 lines.
 
 ## Fix
 
@@ -30,13 +31,16 @@ tribute.
 
 ## Tests
 
-`TestDiplomacyUI.testDiplomacyUI_ExchangeSpellOurs_FourSpells` (new) opens the dialog with the other wizard asking for a spell
-and offering 4, using the longest English wording.
+`TestDiplomacyUI.testDiplomacyUI_ExchangeSpellOurs_FourSpells` (new) opens the dialog with the other wizard asking for
+Great Unsummoning and offering 4 spells, using the English wording.
 
 - It compares the dialog with a golden image showing all 4 spells and "Refuse Ariel's proposal".
 - It clicks where the image shows the refuse option and checks a `RequestDiplomacyMessage` with `REFUSE_EXCHANGE_SPELL`
   is sent.
-- With the old `showText`, the image test fails.
+- With the old `showText`, the image shows only the 4 spells and the test fails.
 
 The test helper now takes the text state, the requested spell and the spell list, and the two existing tests pass the
 original values.
+
+The image and the click point are for your fonts. Our fork uses bigger fonts, so its copy of the test has its own image
+and click point.

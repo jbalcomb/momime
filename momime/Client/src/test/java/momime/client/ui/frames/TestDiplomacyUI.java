@@ -20,6 +20,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -70,6 +71,10 @@ import momime.common.utils.KnownWizardUtils;
 @ExtendWith(MockitoExtension.class)
 public final class TestDiplomacyUI extends ClientTestData
 {
+	/** Spell names; the requested spell's name is long enough that the question takes 2 lines */
+	private final static Map<String, String> SPELL_NAMES = Map.of ("SP001", "Great Unsummoning",
+		"SP002", "Cracks Call", "SP003", "Earth to Mud", "SP004", "Wall of Stone", "SP005", "Ice Bolt");
+	
 	/** Where "Refuse Ariel's proposal" is drawn when choosing from 4 spells, from the golden image */
 	private final static Point REFUSE_WITH_FOUR_SPELLS = new Point (320, 357);
 
@@ -152,7 +157,7 @@ public final class TestDiplomacyUI extends ClientTestData
 		for (final String spellID : spellIDs)
 		{
 			final Spell spell = new Spell ();
-			spell.getSpellName ().add (createLanguageText (Language.ENGLISH, "Spell " + spellID));
+			spell.getSpellName ().add (createLanguageText (Language.ENGLISH, SPELL_NAMES.get (spellID)));
 			when (db.findSpell (spellID, "initializeText")).thenReturn (spell);
 		}
 		

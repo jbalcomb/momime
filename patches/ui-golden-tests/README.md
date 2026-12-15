@@ -91,3 +91,7 @@ Java can't create windows when headless, so the tests need a display, as the old
 Run with `-Dmomime.golden.update=true`, look at the images it writes, and commit them. All 119 in this patch were reviewed,
 and the suite passed 3 times in a row, plus once in another time zone and language. Some windows show only the first
 moment of an animation, e.g. `WizardWonUI` before the portrait fades in.
+
+The images in this patch are drawn with your fonts (large 20, medium 15, small 10, tiny 11). Our fork uses bigger fonts,
+so its own images differ; 107 of these were re-rendered from them on your fonts, and the whole suite passes on 1.7.0 with
+this patch applied.
