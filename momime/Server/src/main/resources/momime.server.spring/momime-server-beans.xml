@@ -880,6 +880,7 @@ http://www.springframework.org/schema/context http://www.springframework.org/sch
 		<property name="fogOfWarMidTurnMultiChanges" ref="fogOfWarMidTurnMultiChanges" />
 		<property name="combatProcessing" ref="combatProcessing" />
 		<property name="combatStartAndEnd" ref="combatStartAndEnd" />
+		<property name="pendingMovementUtils" ref="pendingMovementUtils" />
 	</bean>
 
 	<bean id="combatEndTurn" class="momime.server.process.CombatEndTurnImpl">

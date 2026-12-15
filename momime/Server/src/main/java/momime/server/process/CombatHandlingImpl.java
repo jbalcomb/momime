@@ -1,5 +1,11 @@
 package momime.server.process;
 
+import com.ndg.multiplayer.sessionbase.PlayerType;
+import momime.common.utils.PendingMovementUtils;
+import momime.common.messages.servertoclient.PendingMovementMessage;
+import momime.common.messages.servertoclient.ErasePendingMovementsMessage;
+import momime.common.messages.PendingMovement;
+import momime.common.messages.MomPersistentPlayerPrivateKnowledge;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -94,6 +100,9 @@ public final class CombatHandlingImpl implements CombatHandling
 	
 	/** Combat processing */
 	private CombatProcessing combatProcessing;
+	
+	/** Pending movement utils */
+	private PendingMovementUtils pendingMovementUtils;
 	
 	/** Starting and ending combats */
 	private CombatStartAndEnd combatStartAndEnd;
@@ -296,6 +305,9 @@ public final class CombatHandlingImpl implements CombatHandling
 			mom.getWorldUpdates ().process (mom);
 
 		// Make rolls for each unit
+		// Whether any units that fled lost their movement orders
+		boolean pendingMovementsChanged = false;
+		
 		for (final Entry<CombatFleeChance, List<ExpandedUnitDetails>> chance : chances.entrySet ())
 			if (chance.getKey () != CombatFleeChance.CANNOT_FLEE)
 				for (final ExpandedUnitDetails xu : chance.getValue ())
@@ -331,10 +343,35 @@ public final class CombatHandlingImpl implements CombatHandling
 							
 							// If its a defending unit that needs to move and its still alive, the move it 1 square
 							if ((getUnitUtils ().findUnitURN (xu.getUnitURN (), mom.getGeneralServerKnowledge ().getTrueMap ().getUnit ()) != null) && (unitFleesTo != null))
+							{
 								getFogOfWarMidTurnMultiChanges ().moveUnitStackOneCellOnServerAndClients (Arrays.asList (xu.getMemoryUnit ()),
 									fleeingPlayer, combatDetails.getCombatLocation (), unitFleesTo, mom);
+								
+								// Like the original MoM, it forgets any movement orders it had, since they were from the tile it just fled from
+								// (otherwise next turn it carries on moving as if it was still there)
+								final MomPersistentPlayerPrivateKnowledge fleeingPriv = (MomPersistentPlayerPrivateKnowledge) fleeingPlayer.getPersistentPlayerPrivateKnowledge ();
+								if (getPendingMovementUtils ().findPendingMoveForUnit (fleeingPriv.getPendingMovement (), xu.getUnitURN ()) != null)
+								{
+									getPendingMovementUtils ().removeUnitFromAnyPendingMoves (fleeingPriv.getPendingMovement (), xu.getUnitURN ());
+									pendingMovementsChanged = true;
+								}
+							}
 						}
 					}
+		
+		// Tell the client about any movement orders that units which fled have lost, so it stops drawing them and lets the player give those units new orders
+		if ((pendingMovementsChanged) && (fleeingPlayer.getPlayerDescription ().getPlayerType () == PlayerType.HUMAN))
+		{
+			fleeingPlayer.getConnection ().sendMessageToClient (new ErasePendingMovementsMessage ());
+			
+			final MomPersistentPlayerPrivateKnowledge fleeingPriv = (MomPersistentPlayerPrivateKnowledge) fleeingPlayer.getPersistentPlayerPrivateKnowledge ();
+			for (final PendingMovement pendingMovement : fleeingPriv.getPendingMovement ())
+			{
+				final PendingMovementMessage msg = new PendingMovementMessage ();
+				msg.setPendingMovement (pendingMovement);
+				fleeingPlayer.getConnection ().sendMessageToClient (msg);
+			}
+		}
 		
 		// If all of our units fled combat, then we lose
 		if (getDamageProcessor ().countUnitsInCombat (combatDetails.getCombatLocation (), fleeingSide,
@@ -552,5 +589,21 @@ public final class CombatHandlingImpl implements CombatHandling
 	public final void setCombatStartAndEnd (final CombatStartAndEnd cse)
 	{
 		combatStartAndEnd = cse;
+	}
+
+	/**
+	 * @return Pending movement utils
+	 */
+	public final PendingMovementUtils getPendingMovementUtils ()
+	{
+		return pendingMovementUtils;
+	}
+
+	/**
+	 * @param p Pending movement utils
+	 */
+	public final void setPendingMovementUtils (final PendingMovementUtils p)
+	{
+		pendingMovementUtils = p;
 	}
 }
