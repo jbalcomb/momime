@@ -1,0 +1,496 @@
+diff --git a/Common/src/main/java/momime/common/utils/ExpandedUnitDetails.java b/Common/src/main/java/momime/common/utils/ExpandedUnitDetails.java
+index 7b6e431d..740460b7 100644
+--- a/Common/src/main/java/momime/common/utils/ExpandedUnitDetails.java
++++ b/Common/src/main/java/momime/common/utils/ExpandedUnitDetails.java
+@@ -23,6 +23,12 @@ public interface ExpandedUnitDetails extends MinimalUnitDetails
+ 	 */
+ 	public Pick getModifiedUnitMagicRealmLifeformType ();
+ 
++	/**
++	 * @return Magic realm this unit's melee attacks count as being from, e.g. Death for Ghouls or Undead units; for normal units, their lifeform type,
++	 *		which matches no magic realm.  Only bonuses with alsoVersusMeleeFromMagicRealm (like Bless) take any notice of this.
++	 */
++	public String getMeleeAttackMagicRealmID ();
++
+ 	/**
+ 	 * @return Weapon grade this unit has, or null for summoned units and heroes
+ 	 */
+diff --git a/Common/src/main/java/momime/common/utils/ExpandedUnitDetailsImpl.java b/Common/src/main/java/momime/common/utils/ExpandedUnitDetailsImpl.java
+index f5062da8..f30b57b9 100644
+--- a/Common/src/main/java/momime/common/utils/ExpandedUnitDetailsImpl.java
++++ b/Common/src/main/java/momime/common/utils/ExpandedUnitDetailsImpl.java
+@@ -98,6 +98,17 @@ public final class ExpandedUnitDetailsImpl extends MinimalUnitDetailsImpl implem
+ 	{
+ 		return modifiedUnitMagicRealmLifeformType;
+ 	}
++
++	/**
++	 * @return Magic realm this unit's melee attacks count as being from, e.g. Death for Ghouls or Undead units; for normal units, their lifeform type,
++	 *		which matches no magic realm.  Only bonuses with alsoVersusMeleeFromMagicRealm (like Bless) take any notice of this.
++	 */
++	@Override
++	public final String getMeleeAttackMagicRealmID ()
++	{
++		return (modifiedUnitMagicRealmLifeformType.getAttacksCountAsMagicRealmID () != null) ?
++			modifiedUnitMagicRealmLifeformType.getAttacksCountAsMagicRealmID () : modifiedUnitMagicRealmLifeformType.getPickID ();
++	}
+ 	
+ 	/**
+ 	 * @return Weapon grade this unit has, or null for summoned units and heroes
+diff --git a/Common/src/main/java/momime/common/utils/UnitDetailsUtilsImpl.java b/Common/src/main/java/momime/common/utils/UnitDetailsUtilsImpl.java
+index 7235b965..38e5b397 100644
+--- a/Common/src/main/java/momime/common/utils/UnitDetailsUtilsImpl.java
++++ b/Common/src/main/java/momime/common/utils/UnitDetailsUtilsImpl.java
+@@ -240,7 +240,11 @@ public final class UnitDetailsUtilsImpl implements UnitDetailsUtils
+ 				else if ((addsToSkill.getOnlyVersusAttacksFromSkillID () != null) && (!onlyVersusAttacksFromSkillIDCheckPasses))
+ 					result = AddSkillBonusResult.WRONG_ATTACK_SKILL;
+ 
+-				else if ((addsToSkill.getOnlyVersusAttacksFromMagicRealmID () != null) && (!addsToSkill.getOnlyVersusAttacksFromMagicRealmID ().equals (attackFromMagicRealmID)))
++				else if ((addsToSkill.getOnlyVersusAttacksFromMagicRealmID () != null) && ((!addsToSkill.getOnlyVersusAttacksFromMagicRealmID ().equals (attackFromMagicRealmID)) ||
++					
++					// Melee attacks only count as being from the attacker's magic realm for bonuses that say so, like Bless
++					((CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK.equals (attackFromSkillID)) &&
++						((addsToSkill.isAlsoVersusMeleeFromMagicRealm () == null) || (!addsToSkill.isAlsoVersusMeleeFromMagicRealm ())))))
+ 					result = AddSkillBonusResult.WRONG_ATTACK_MAGIC_REALM;
+ 				
+ 				else
+@@ -431,7 +435,11 @@ public final class UnitDetailsUtilsImpl implements UnitDetailsUtils
+ 				else if ((addsToSkill.getOnlyVersusAttacksFromSkillID () != null) && (!onlyVersusAttacksFromSkillIDCheckPasses))
+ 					result = AddSkillBonusResult.WRONG_ATTACK_SKILL;
+ 
+-				else if ((addsToSkill.getOnlyVersusAttacksFromMagicRealmID () != null) && (!addsToSkill.getOnlyVersusAttacksFromMagicRealmID ().equals (attackFromMagicRealmID)))
++				else if ((addsToSkill.getOnlyVersusAttacksFromMagicRealmID () != null) && ((!addsToSkill.getOnlyVersusAttacksFromMagicRealmID ().equals (attackFromMagicRealmID)) ||
++					
++					// Melee attacks only count as being from the attacker's magic realm for bonuses that say so, like Bless
++					((CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK.equals (attackFromSkillID)) &&
++						((addsToSkill.isAlsoVersusMeleeFromMagicRealm () == null) || (!addsToSkill.isAlsoVersusMeleeFromMagicRealm ())))))
+ 					result = AddSkillBonusResult.WRONG_ATTACK_MAGIC_REALM;
+ 				
+ 				else
+diff --git a/Common/src/main/resources/momime.common.database/MoMIMECommonDatabase.xsd b/Common/src/main/resources/momime.common.database/MoMIMECommonDatabase.xsd
+index 320cc4da..19e72f70 100644
+--- a/Common/src/main/resources/momime.common.database/MoMIMECommonDatabase.xsd
++++ b/Common/src/main/resources/momime.common.database/MoMIMECommonDatabase.xsd
+@@ -2459,6 +2459,16 @@ e.g. we can have negative Gold per turn as long as the accumulated amount stays
+ 					</xsd:appinfo>
+ 				</xsd:annotation>
+ 			</xsd:element>
++			<xsd:element minOccurs="0" maxOccurs="1" name="attacksCountAsMagicRealmID" type="momimecommon:pickID" nxe:label="Melee attacks count as from magic realm" nxe:gridwidth="300" nxe:showmaincolumn="false">
++				<xsd:annotation>
++					<xsd:documentation>For unit types that aren't a magic realm themselves, which magic realm their melee attacks count as, e.g. Undead units' attacks count as Death.
++Units whose type is a magic realm (e.g. Death creatures) don't need this, since their melee attacks count as that realm anyway.
++Only matters for bonuses with alsoVersusMeleeFromMagicRealm, such as Bless.</xsd:documentation>
++					<xsd:appinfo>
++						<nxe:showreferencedfield>pickDescriptionSingular</nxe:showreferencedfield>
++					</xsd:appinfo>
++				</xsd:annotation>
++			</xsd:element>
+ 			<xsd:element minOccurs="0" maxOccurs="1" name="pickInitialSkill" type="momimecommon:pickInitialSkill" nxe:label="Initial Skill" nxe:gridwidth="70" />
+ 			<xsd:element minOccurs="0" maxOccurs="1" name="dynamicSkillBonus" type="momimecommon:pickInitialSkill" nxe:label="Dynamic Skill +" nxe:gridwidth="100" />
+ 			<xsd:element minOccurs="0" maxOccurs="1" name="dynamicFameBonus" type="momimecommon:fame" nxe:label="Dynamic Fame +" nxe:gridwidth="100" />
+@@ -3162,6 +3172,13 @@ In that case, the restriction is put here, with multiple addsToSkill records if
+ 					</xsd:appinfo>
+ 				</xsd:annotation>
+ 			</xsd:element>
++			<xsd:element minOccurs="0" maxOccurs="1" name="alsoVersusMeleeFromMagicRealm" type="xsd:boolean" nxe:label="Also applies vs melee from units of that realm?" nxe:showmaincolumn="false">
++				<xsd:annotation>
++        			<xsd:documentation>Melee attacks normally count as having no magic realm, so bonuses with onlyVersusAttacksFromMagicRealmID don't apply against them.
++Setting this to true makes the bonus also apply against melee attacks from units of that realm (see pick.attacksCountAsMagicRealmID for Undead and Chaos Channeled units).
++In the original MoM 1.31 this is true for Bless, but not Righteousness, Resist Elements or Elemental Armour.</xsd:documentation>
++				</xsd:annotation>
++			</xsd:element>
+ 			<xsd:element minOccurs="0" maxOccurs="1" name="onlyInCombat" type="xsd:boolean" nxe:label="Only applies in combat?" nxe:showmaincolumn="false">
+ 				<xsd:annotation>
+         			<xsd:documentation>Bonus only applies to damage being rolled to the unit in combat.</xsd:documentation>
+diff --git a/Common/src/test/java/momime/common/TestMomProtocolVersion.java b/Common/src/test/java/momime/common/TestMomProtocolVersion.java
+index 4dead399..a10a1ca2 100644
+--- a/Common/src/test/java/momime/common/TestMomProtocolVersion.java
++++ b/Common/src/test/java/momime/common/TestMomProtocolVersion.java
+@@ -32,7 +32,7 @@ public final class TestMomProtocolVersion
+ 	 * MomProtocolVersion and decide whether the change means this release can't play with the previous one.  If it does,
+ 	 * raise PROTOCOL_VERSION.  Either way, update this to the new fingerprint the test reports.
+ 	 */
+-	private final static String REVIEWED_FINGERPRINT = "5673311e9c56e39ec005499adf3e65a0711c4312c2d1978bcda4c487cda88429";
++	private final static String REVIEWED_FINGERPRINT = "163b59cc17a4423ea5c5874506e46d603e4edef20ef7ae733ab1a137a292cb15";
+ 
+ 	/**
+ 	 * Fails when the wire schemas change, as a reminder to decide whether to raise PROTOCOL_VERSION
+diff --git a/Common/src/test/java/momime/common/utils/TestUnitDetailsUtilsImpl.java b/Common/src/test/java/momime/common/utils/TestUnitDetailsUtilsImpl.java
+index 127a9a4c..5b11731e 100644
+--- a/Common/src/test/java/momime/common/utils/TestUnitDetailsUtilsImpl.java
++++ b/Common/src/test/java/momime/common/utils/TestUnitDetailsUtilsImpl.java
+@@ -1295,6 +1295,80 @@ public final class TestUnitDetailsUtilsImpl
+ 		assertEquals (0, breakdown.getComponents ().size ());
+ 	}
+ 
++	/**
++	 * Tests the addSkillBonus method against a melee attack from a unit of the right magic realm, for a bonus that isn't marked as applying
++	 * against melee attacks (like Righteousness vs Ghouls)
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testAddSkillBonus_OnlyVersusSpecificMagicRealm_MeleeNotApplies () throws Exception
++	{
++		// Unit we are calculating stats for
++		final MinimalUnitDetails mu = mock (MinimalUnitDetails.class);
++		
++		// Details about skill bonus to add
++		final AddsToSkill addsToSkill = new AddsToSkill ();
++		addsToSkill.setAddsToSkillID ("US001");
++		addsToSkill.setAddsToSkillValue (2);
++		addsToSkill.setAddsToSkillValueType (AddsToSkillValueType.ADD_FIXED);
++		addsToSkill.setOnlyVersusAttacksFromMagicRealmID ("MB02");
++		
++		// Existing skill breakdown
++		final Map<String, UnitSkillValueBreakdown> modifiedSkillValues = new HashMap<String, UnitSkillValueBreakdown> ();
++		
++		final UnitSkillValueBreakdown breakdown = new UnitSkillValueBreakdown (null);
++		modifiedSkillValues.put ("US001", breakdown);
++		
++		// Set up object to test
++		final UnitDetailsUtilsImpl utils = new UnitDetailsUtilsImpl ();
++		
++		// Run method
++		assertEquals (AddSkillBonusResult.WRONG_ATTACK_MAGIC_REALM, utils.addSkillBonus (mu, null, addsToSkill, null, modifiedSkillValues, null,
++			CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "MB02", null));
++		
++		// Check results
++		assertEquals (0, breakdown.getComponents ().size ());
++	}
++
++	/**
++	 * Tests the addSkillBonus method against a melee attack from a unit of the right magic realm, for a bonus that is marked as applying
++	 * against melee attacks (like Bless vs Ghouls)
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testAddSkillBonus_OnlyVersusSpecificMagicRealm_MeleeApplies () throws Exception
++	{
++		// Unit we are calculating stats for
++		final MinimalUnitDetails mu = mock (MinimalUnitDetails.class);
++		
++		// Details about skill bonus to add
++		final AddsToSkill addsToSkill = new AddsToSkill ();
++		addsToSkill.setAddsToSkillID ("US001");
++		addsToSkill.setAddsToSkillValue (3);
++		addsToSkill.setAddsToSkillValueType (AddsToSkillValueType.ADD_FIXED);
++		addsToSkill.setOnlyVersusAttacksFromMagicRealmID ("MB02");
++		addsToSkill.setAlsoVersusMeleeFromMagicRealm (true);
++		
++		// Existing skill breakdown
++		final Map<String, UnitSkillValueBreakdown> modifiedSkillValues = new HashMap<String, UnitSkillValueBreakdown> ();
++		
++		final UnitSkillValueBreakdown breakdown = new UnitSkillValueBreakdown (null);
++		modifiedSkillValues.put ("US001", breakdown);
++		
++		// Set up object to test
++		final UnitDetailsUtilsImpl utils = new UnitDetailsUtilsImpl ();
++		
++		// Run method - applies vs Death melee, but not vs melee from a normal unit
++		assertEquals (AddSkillBonusResult.APPLIES, utils.addSkillBonus (mu, null, addsToSkill, null, modifiedSkillValues, null,
++			CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "MB02", null));
++		assertEquals (AddSkillBonusResult.WRONG_ATTACK_MAGIC_REALM, utils.addSkillBonus (mu, null, addsToSkill, null, modifiedSkillValues, null,
++			CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK, "LTN", null));
++		
++		// Check results
++		assertEquals (1, breakdown.getComponents ().size ());
++		assertEquals (3, breakdown.getComponents ().get (UnitSkillComponent.SPELL_EFFECTS));
++	}
++
+ 	/**
+ 	 * Tests the addSkillBonus method when the bonus only applies to creates of a particular magic realm (nothing to do with the magic realm of the attack)
+ 	 * and it does match
+diff --git a/Server/src/external/resources/momime.server.database/Original Master of Magic 1.31 rules.momime.xml b/Server/src/external/resources/momime.server.database/Original Master of Magic 1.31 rules.momime.xml
+index 8160cc92..23beac8c 100644
+--- a/Server/src/external/resources/momime.server.database/Original Master of Magic 1.31 rules.momime.xml	
++++ b/Server/src/external/resources/momime.server.database/Original Master of Magic 1.31 rules.momime.xml	
+@@ -3521,6 +3521,7 @@ Dodatkowo, czarodziej może dowolnie wewnątrz węzłów rzucać czary, które n
+             <text>Oddziały Prądów Chaosu</text>
+         </unitMagicRealmPlural>
+         <pickType>L</pickType>
++        <attacksCountAsMagicRealmID>MB03</attacksCountAsMagicRealmID>
+         <enhancesDamageType>true</enhancesDamageType>
+         <healEachTurn>true</healEachTurn>
+         <gainExperienceEachTurn>true</gainExperienceEachTurn>
+@@ -3541,6 +3542,7 @@ Dodatkowo, czarodziej może dowolnie wewnątrz węzłów rzucać czary, które n
+         </unitMagicRealmPlural>
+         <pickType>L</pickType>
+         <castSpellsFromPickID>MB02</castSpellsFromPickID>
++        <attacksCountAsMagicRealmID>MB02</attacksCountAsMagicRealmID>
+         <enhancesDamageType>true</enhancesDamageType>
+         <healEachTurn>false</healEachTurn>
+         <gainExperienceEachTurn>false</gainExperienceEachTurn>
+@@ -20105,6 +20107,7 @@ Thrown weapons are available in a number of weapon grades which confer improved
+             <addsToSkillValueType>F</addsToSkillValueType>
+             <addsToSkillValue>3</addsToSkillValue>
+             <onlyVersusAttacksFromMagicRealmID>MB03</onlyVersusAttacksFromMagicRealmID>
++            <alsoVersusMeleeFromMagicRealm>true</alsoVersusMeleeFromMagicRealm>
+         </addsToSkill>
+         <addsToSkill>
+             <addsToSkillID>UA05</addsToSkillID>
+@@ -20119,6 +20122,7 @@ Thrown weapons are available in a number of weapon grades which confer improved
+             <addsToSkillValueType>F</addsToSkillValueType>
+             <addsToSkillValue>3</addsToSkillValue>
+             <onlyVersusAttacksFromMagicRealmID>MB02</onlyVersusAttacksFromMagicRealmID>
++            <alsoVersusMeleeFromMagicRealm>true</alsoVersusMeleeFromMagicRealm>
+         </addsToSkill>
+         <negatedBySkill negatedBySkillID="IS06">
+             <negatedByUnitID>O</negatedByUnitID>
+@@ -20715,6 +20719,7 @@ Thrown weapons are available in a number of weapon grades which confer improved
+             <addsToSkillValueType>F</addsToSkillValueType>
+             <addsToSkillValue>3</addsToSkillValue>
+             <onlyVersusAttacksFromMagicRealmID>MB03</onlyVersusAttacksFromMagicRealmID>
++            <alsoVersusMeleeFromMagicRealm>true</alsoVersusMeleeFromMagicRealm>
+         </addsToSkill>
+         <addsToSkill>
+             <addsToSkillID>UA05</addsToSkillID>
+@@ -20729,6 +20734,7 @@ Thrown weapons are available in a number of weapon grades which confer improved
+             <addsToSkillValueType>F</addsToSkillValueType>
+             <addsToSkillValue>3</addsToSkillValue>
+             <onlyVersusAttacksFromMagicRealmID>MB02</onlyVersusAttacksFromMagicRealmID>
++            <alsoVersusMeleeFromMagicRealm>true</alsoVersusMeleeFromMagicRealm>
+         </addsToSkill>
+     </unitSkill>
+     <unitSkill unitSkillID="IS07">
+diff --git a/Server/src/main/java/momime/server/ai/CombatAIImpl.java b/Server/src/main/java/momime/server/ai/CombatAIImpl.java
+index f736b4b3..e2d3c817 100644
+--- a/Server/src/main/java/momime/server/ai/CombatAIImpl.java
++++ b/Server/src/main/java/momime/server/ai/CombatAIImpl.java
+@@ -268,7 +268,7 @@ public final class CombatAIImpl implements CombatAI
+ 				if (isRangedAttack)
+ 					attackFromMagicRealmID = attacker.getRangedAttackType ().getMagicRealmID ();
+ 				else
+-					attackFromMagicRealmID = db.findUnitSkill (attackSkillID, "selectBestTarget").getMagicRealmID ();
++					attackFromMagicRealmID = attacker.getMeleeAttackMagicRealmID ();		// e.g. Ghouls' melee attacks are Death-based, so Bless protects against them
+ 
+ 				// Make sure we can actually see it
+ 				final ExpandedUnitDetails xu = getExpandUnitDetails ().expandUnitDetails (thisUnit, Arrays.asList (attacker), attackSkillID, attackFromMagicRealmID, players, mem, db);
+diff --git a/Server/src/main/java/momime/server/calculations/DamageCalculatorImpl.java b/Server/src/main/java/momime/server/calculations/DamageCalculatorImpl.java
+index d6774200..057fb572 100644
+--- a/Server/src/main/java/momime/server/calculations/DamageCalculatorImpl.java
++++ b/Server/src/main/java/momime/server/calculations/DamageCalculatorImpl.java
+@@ -274,6 +274,11 @@ public final class DamageCalculatorImpl implements DamageCalculator
+ 							// so e.g. Storm Giants throw lightning bolts, which are Chaos-based RATs, rather than the Storm Giant being a Sorcery creature... which is a bit weird
+ 							attackFromMagicRealmID = xuAttacker.getRangedAttackType ().getMagicRealmID ();
+ 						}
++						else if (attackSkillID.equals (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK))
++						{
++							// Melee attacks are from the attacker's own magic realm, e.g. Ghouls' attacks are Death-based, so Bless can protect against them
++							attackFromMagicRealmID = xuAttacker.getMeleeAttackMagicRealmID ();
++						}
+ 						else
+ 						{
+ 							// Special attack magic realms are defined against the unit skill rather than the realm of the attacker
+diff --git a/Server/src/test/java/momime/server/calculations/TestDamageCalculatorImpl.java b/Server/src/test/java/momime/server/calculations/TestDamageCalculatorImpl.java
+index 60b5fee8..989677ff 100644
+--- a/Server/src/test/java/momime/server/calculations/TestDamageCalculatorImpl.java
++++ b/Server/src/test/java/momime/server/calculations/TestDamageCalculatorImpl.java
+@@ -530,6 +530,7 @@ public final class TestDamageCalculatorImpl
+ 		when (xuAttacker.getModifiedSkillValue (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK)).thenReturn (3);	// ..and strength 3 attack per figure, so 18 hits...
+ 		when (xuAttacker.hasModifiedSkill (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_PLUS_TO_HIT)).thenReturn (true);
+ 		when (xuAttacker.getModifiedSkillValue (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_PLUS_TO_HIT)).thenReturn (1);	// ..with 40% chance to hit on each
++		when (xuAttacker.getMeleeAttackMagicRealmID ()).thenReturn ("MB02");		// Attacker is a Death creature
+ 		
+ 		final ExpandedUnitDetails xuDefender = mock (ExpandedUnitDetails.class);
+ 		when (expand.expandUnitDetails (eq (defender), anyList (),
+@@ -555,6 +556,7 @@ public final class TestDamageCalculatorImpl
+ 		assertEquals (12, dmg.getPotentialHits ().intValue ());
+ 		assertEquals (4, dmg.getChanceToHit ());
+ 		assertEquals (DamageResolutionTypeID.ILLUSIONARY, dmg.getDamageResolutionTypeID ());
++		assertEquals ("MB02", dmg.getAttackFromMagicRealmID ());		// Melee attacks count as the attacker's magic realm, so e.g. Bless protects against them
+ 
+ 		// Check the message that got sent to the attacker
+ 		assertEquals (1, attackingConn.getMessages ().size ());
+diff --git a/Server/src/test/java/momime/server/calculations/TestMeleeAttackMagicRealm.java b/Server/src/test/java/momime/server/calculations/TestMeleeAttackMagicRealm.java
+new file mode 100644
+index 00000000..441369d1
+--- /dev/null
++++ b/Server/src/test/java/momime/server/calculations/TestMeleeAttackMagicRealm.java
+@@ -0,0 +1,187 @@
++package momime.server.calculations;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.mockito.Mockito.mock;
++
++import java.util.ArrayList;
++import java.util.List;
++
++import org.junit.jupiter.api.Test;
++
++import momime.common.database.CommonDatabase;
++import momime.common.database.CommonDatabaseConstants;
++import momime.common.database.UnitSkillAndValue;
++import momime.common.messages.FogOfWarMemory;
++import momime.common.messages.MemoryMaintainedSpell;
++import momime.common.messages.MemoryUnit;
++import momime.common.messages.UnitStatusID;
++import momime.common.utils.ExpandUnitDetailsImpl;
++import momime.common.utils.ExpandUnitDetailsUtilsImpl;
++import momime.common.utils.ExpandedUnitDetails;
++import momime.common.utils.MemoryCombatAreaEffectUtils;
++import momime.common.utils.UnitDetailsUtilsImpl;
++import momime.common.utils.UnitUtilsImpl;
++import momime.server.ServerTestData;
++import momime.server.utils.UnitServerUtilsImpl;
++
++/**
++ * Checks, against the real rules database, which defensive spells work against melee attacks from creatures of a magic realm.
++ * In the original MoM 1.31, Bless gives +3 Defense against melee attacks from Chaos and Death creatures (including Undead and Chaos Channeled
++ * units), but Righteousness does not protect against them at all.
++ */
++public final class TestMeleeAttackMagicRealm extends ServerTestData
++{
++	/** Spearmen, the unit being attacked */
++	private final static String SPEARMEN = "UN040";
++
++	/** Ghouls, a Death creature */
++	private final static String GHOULS = "UN167";
++
++	/** Hell Hounds, a Chaos creature */
++	private final static String HELL_HOUNDS = "UN156";
++
++	/** Swordsmen, a normal unit, which we also make Undead or Chaos Channeled */
++	private final static String SWORDSMEN = "UN041";
++
++	/** Bless spell */
++	private final static String BLESS = "SP121";
++
++	/** Righteousness spell */
++	private final static String RIGHTEOUSNESS = "SP144";
++
++	/** Bless skill */
++	private final static String BLESS_SKILL = "SS121";
++
++	/** Righteousness skill */
++	private final static String RIGHTEOUSNESS_SKILL = "SS144";
++
++	/** Chaos Channels (Demon Skin Armour) skill, which makes a unit Chaos Channeled */
++	private final static String CHAOS_CHANNELS_SKILL = "SS093A";
++
++	/** Real database */
++	private CommonDatabase db;
++
++	/** Knowledge with the units and spells in */
++	private FogOfWarMemory fow;
++
++	/** Builds expanded unit details for real */
++	private ExpandUnitDetailsImpl expand;
++
++	/** Creates units */
++	private UnitServerUtilsImpl unitServerUtils;
++
++	/** Next unit URN */
++	private int nextUnitURN;
++
++	/**
++	 * @param unitID Unit to create
++	 * @param extraSkillID Skill to give the unit, e.g. to make it Undead; null for none
++	 * @return New unit, added to fow
++	 * @throws Exception If there is a problem
++	 */
++	private final MemoryUnit createUnit (final String unitID, final String extraSkillID) throws Exception
++	{
++		nextUnitURN++;
++		final MemoryUnit unit = unitServerUtils.createMemoryUnit (unitID, nextUnitURN, 0, 0, db);
++		unit.setStatus (UnitStatusID.ALIVE);
++		if (extraSkillID != null)
++		{
++			final UnitSkillAndValue skill = new UnitSkillAndValue ();
++			skill.setUnitSkillID (extraSkillID);
++			unit.getUnitHasSkill ().add (skill);
++		}
++		fow.getUnit ().add (unit);
++		return unit;
++	}
++
++	/**
++	 * @param unit Unit to cast a spell on
++	 * @param spellID Spell to cast
++	 * @param unitSkillID Skill the spell grants
++	 */
++	private final void castOn (final MemoryUnit unit, final String spellID, final String unitSkillID)
++	{
++		final MemoryMaintainedSpell spell = new MemoryMaintainedSpell ();
++		spell.setSpellID (spellID);
++		spell.setUnitSkillID (unitSkillID);
++		spell.setUnitURN (unit.getUnitURN ());
++		fow.getMaintainedSpell ().add (spell);
++	}
++
++	/**
++	 * @param defender Unit being attacked
++	 * @param attacker Unit making a melee attack
++	 * @return Defender's Defense against that melee attack
++	 * @throws Exception If there is a problem
++	 */
++	private final int defenceAgainstMelee (final MemoryUnit defender, final MemoryUnit attacker) throws Exception
++	{
++		final List<ExpandedUnitDetails> attackers = new ArrayList<ExpandedUnitDetails> ();
++		final ExpandedUnitDetails xuAttacker = expand.expandUnitDetails (attacker, null, null, null, new ArrayList<> (), fow, db);
++		attackers.add (xuAttacker);
++
++		final ExpandedUnitDetails xuDefender = expand.expandUnitDetails (defender, attackers, CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_MELEE_ATTACK,
++			xuAttacker.getMeleeAttackMagicRealmID (), new ArrayList<> (), fow, db);
++		return xuDefender.getModifiedSkillValue (CommonDatabaseConstants.UNIT_ATTRIBUTE_ID_DEFENCE);
++	}
++
++	/**
++	 * Tests what Bless and Righteousness do against melee attacks from units of different magic realms
++	 * @throws Exception If there is a problem
++	 */
++	@Test
++	public final void testDefenceAgainstMelee () throws Exception
++	{
++		db = loadServerDatabase ();
++		fow = new FogOfWarMemory ();
++
++		final UnitDetailsUtilsImpl unitDetailsUtils = new UnitDetailsUtilsImpl ();
++		unitDetailsUtils.setMemoryCombatAreaEffectUtils (mock (MemoryCombatAreaEffectUtils.class));
++
++		final UnitUtilsImpl unitUtils = new UnitUtilsImpl ();
++
++		final ExpandUnitDetailsUtilsImpl expandUnitDetailsUtils = new ExpandUnitDetailsUtilsImpl ();
++		expandUnitDetailsUtils.setUnitDetailsUtils (unitDetailsUtils);
++		expandUnitDetailsUtils.setUnitUtils (unitUtils);
++
++		expand = new ExpandUnitDetailsImpl ();
++		expand.setExpandUnitDetailsUtils (expandUnitDetailsUtils);
++		expand.setUnitUtils (unitUtils);
++
++		unitServerUtils = new UnitServerUtilsImpl ();
++		unitServerUtils.setExpandUnitDetails (expand);
++		unitServerUtils.setUnitUtils (unitUtils);
++
++		// Attackers
++		final MemoryUnit ghouls = createUnit (GHOULS, null);
++		final MemoryUnit hellHounds = createUnit (HELL_HOUNDS, null);
++		final MemoryUnit swordsmen = createUnit (SWORDSMEN, null);
++		final MemoryUnit undeadSwordsmen = createUnit (SWORDSMEN, CommonDatabaseConstants.UNIT_SKILL_ID_UNDEAD);
++		final MemoryUnit chaosChanneledSwordsmen = createUnit (SWORDSMEN, CHAOS_CHANNELS_SKILL);
++
++		// Defenders
++		final MemoryUnit plainSpearmen = createUnit (SPEARMEN, null);
++		final MemoryUnit blessedSpearmen = createUnit (SPEARMEN, null);
++		castOn (blessedSpearmen, BLESS, BLESS_SKILL);
++		final MemoryUnit righteousSpearmen = createUnit (SPEARMEN, null);
++		castOn (righteousSpearmen, RIGHTEOUSNESS, RIGHTEOUSNESS_SKILL);
++
++		final int base = defenceAgainstMelee (plainSpearmen, swordsmen);
++
++		// Unenchanted defender is the same against everyone
++		assertEquals (base, defenceAgainstMelee (plainSpearmen, ghouls));
++		assertEquals (base, defenceAgainstMelee (plainSpearmen, hellHounds));
++
++		// Bless: +3 against Death and Chaos creatures, Undead and Chaos Channeled units, but not normal units
++		assertEquals (base + 3, defenceAgainstMelee (blessedSpearmen, ghouls));
++		assertEquals (base + 3, defenceAgainstMelee (blessedSpearmen, hellHounds));
++		assertEquals (base + 3, defenceAgainstMelee (blessedSpearmen, undeadSwordsmen));
++		assertEquals (base + 3, defenceAgainstMelee (blessedSpearmen, chaosChanneledSwordsmen));
++		assertEquals (base, defenceAgainstMelee (blessedSpearmen, swordsmen));
++
++		// Righteousness doesn't protect against melee attacks from Death or Chaos creatures
++		assertEquals (base, defenceAgainstMelee (righteousSpearmen, ghouls));
++		assertEquals (base, defenceAgainstMelee (righteousSpearmen, hellHounds));
++		assertEquals (base, defenceAgainstMelee (righteousSpearmen, undeadSwordsmen));
++	}
++}
